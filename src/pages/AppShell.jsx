@@ -9,6 +9,8 @@ import { Painel } from '../screens/painel.jsx'
 import { Avanco } from '../screens/avanco.jsx'
 import { Pavimento } from '../screens/pavimento.jsx'
 import { Programacao } from '../screens/programacao.jsx'
+import { Planejamento } from '../screens/planejamento.jsx'
+import { Qualidade } from '../screens/qualidade.jsx'
 import { Diario } from '../screens/diario.jsx'
 import { DiarioDia } from '../screens/diarioDia.jsx'
 import { Medicao } from '../screens/medicao.jsx'
@@ -92,6 +94,8 @@ function Telas({ profile, aoSair }) {
       case 'avanco': corpo = <Avanco {...props} />; break
       case 'pavimento': corpo = <Pavimento {...props} />; break
       case 'programacao': corpo = <Programacao {...props} />; break
+      case 'planejamento': corpo = <Planejamento {...props} />; break
+      case 'qualidade': corpo = <Qualidade {...props} />; break
       case 'diario': corpo = <Diario {...props} />; break
       case 'diarioDia': corpo = <DiarioDia {...props} />; break
       case 'medicao': corpo = <Medicao {...props} />; break

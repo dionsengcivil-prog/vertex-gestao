@@ -92,7 +92,7 @@ conferir('Suprimentos fora do menu da diretoria e do cliente', ['diretoria', 'cl
 // ---------- Camada de dados, com os exemplos ----------
 entrar(gerente)
 let r = await dados.carregarSuprimentos()
-conferir('RM-01 tem 9 linhas', r.data.suprimentos.length, 9)
+conferir('RM-01 tem 10 linhas', r.data.suprimentos.length, 10)
 conferir('números do topo na RM-01', resumoDoCronograma(r.data.suprimentos, HOJE), { atrasados: 3, paraPedirEm7Dias: 1, aguardandoChegada: 3 })
 conferir('nenhum fornecedor carrega CNPJ nem valor', Object.keys(r.data.fornecedores[0]), ['id', 'nome'])
 

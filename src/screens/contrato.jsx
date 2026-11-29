@@ -2,13 +2,13 @@ import { useState } from 'react'
 import { carregarMedicoes, criarMedicao, hoje, salvarItemDoContrato } from '../lib/dados.js'
 import { useObra } from '../lib/ObraContext.jsx'
 import { useDados } from '../lib/useDados.js'
-import { estaProntoParaMedir, tomDaMedicao, valorDaMedicao } from '../lib/medicao.js'
+import { STATUS_ATIVO, estaProntoParaMedir, resumoDoContrato, tomDaEtapaDoContrato, tomDaMedicao, valorDaMedicao } from '../lib/medicao.js'
 import { moeda, preco, quantidade } from '../lib/formato.js'
 import { dataBR } from '../lib/datas.js'
 import { pode } from '../lib/perfis.js'
-import { Cartao, Estado, Formulario, Tag, Titulo } from '../components/index.jsx'
+import { Barra, Cartao, Estado, Formulario, Tag, Titulo } from '../components/index.jsx'
 
-// Um contrato: os serviços contratados por torre e as medições dele.
+// Um contrato: o valor (global ou os itens por escopo) e as medições dele.
 export function Contrato({ goto, params, profile }) {
   const { base, nome, unidade } = useObra()
   const [folha, setFolha] = useState(null)
@@ -21,12 +21,16 @@ export function Contrato({ goto, params, profile }) {
   const contrato = contratos.find((c) => c.id === params.contratoId)
   if (!contrato) return <div className="corpo"><div className="estado erro">Contrato não encontrado nesta obra.</div></div>
 
+  const global = contrato.tipo === 'Global'
+  const ativo = contrato.status === STATUS_ATIVO
+  const resumo = resumoDoContrato(contrato, itens, medicoes, avancos, contratos)
   const itensDoContrato = itens.filter((i) => i.contrato_id === contrato.id)
   const medicoesDoContrato = medicoes.filter((m) => m.contrato_id === contrato.id).sort((a, b) => b.numero - a.numero)
   const prontoDoItem = (item) =>
     avancos
       .filter((a) => a.empreiteiro_id === contrato.empreiteiro_id && a.servico_id === item.servico_id && a.torre_id === item.torre_id && estaProntoParaMedir(a))
       .reduce((s, a) => s + a.quantidade, 0)
+  const podeNovoItem = pode.alterarEstrutura(role) && !global && contrato.status !== 'Concluído'
 
   // A medição nova já abre no detalhe, para incluir os avanços.
   const criar = async (valores) => {
@@ -38,28 +42,52 @@ export function Contrato({ goto, params, profile }) {
   return (
     <div className="corpo">
       <Titulo texto={nome('empreiteiro', contrato.empreiteiro_id)} aoVoltar={() => goto('medicao')}>
-        <Tag tom={contrato.status === 'Ativo' ? 'ok' : ''}>{contrato.numero} · {contrato.status}</Tag>
+        <Tag tom={tomDaEtapaDoContrato(contrato.status)}>{contrato.numero} · {contrato.status}</Tag>
       </Titulo>
+      {contrato.descricao && <p className="pl-nota">{contrato.descricao}</p>}
 
-      <Cartao rotulo="Itens do contrato" lado={pode.alterarEstrutura(role) && <button className="link" onClick={() => setFolha('item')}>+ Novo item</button>}>
-        {itensDoContrato.length === 0 && <div className="linha-vazia">Nenhum serviço neste contrato. Sem item, nenhum avanço deste empreiteiro pode ser lançado.</div>}
-        {itensDoContrato.map((item) => {
-          const un = unidade(item.servico_id)
-          const pronto = prontoDoItem(item)
-          return (
-            <div key={item.id} className="lin">
-              <span className="tx">
-                <span className="t1">{nome('servico', item.servico_id)} · {nome('torre', item.torre_id)}</span>
-                <span className="t2">{preco(item.preco_unitario)}/{un} · contratado {quantidade(item.quantidade_contratada, un)}</span>
-              </span>
-              {pronto > 0 ? <Tag tom="info">{quantidade(pronto, un)} a medir</Tag> : <Tag>sem avanço</Tag>}
-            </div>
-          )
-        })}
+      <Cartao rotulo="Resumo do contrato">
+        <div className="nums">
+          <div><span className="rot">Valor total</span><b>{moeda(resumo.contratado)}</b></div>
+          <div><span className="rot">Medido acum.</span><b>{moeda(resumo.medido)} · {resumo.percentual}%</b></div>
+          <div><span className="rot">Saldo a medir</span><b>{moeda(resumo.saldo)}</b></div>
+        </div>
+        <Barra percentual={resumo.percentual} />
       </Cartao>
 
-      <Cartao rotulo="Medições" lado={pode.prepararMedicao(role) && <button className="link" onClick={() => setFolha('medicao')}>+ Nova medição</button>}>
-        {medicoesDoContrato.length === 0 && <div className="linha-vazia">Nenhuma medição ainda.</div>}
+      {global ? (
+        <Cartao rotulo="Valor global">
+          <div className="lin">
+            <span className="tx">
+              <span className="t1">Contrato global · valor fechado</span>
+              <span className="t2">Não tem itens por torre: a medição é digitada no boletim.</span>
+            </span>
+            <b>{moeda(contrato.valor_global || 0)}</b>
+          </div>
+        </Cartao>
+      ) : (
+        <Cartao rotulo="Itens do contrato" lado={podeNovoItem && <button className="link" onClick={() => setFolha('item')}>+ Novo item</button>}>
+          {itensDoContrato.length === 0 && <div className="linha-vazia">Nenhum serviço neste contrato. Sem item, nenhum avanço deste empreiteiro pode ser lançado.</div>}
+          {itensDoContrato.map((item) => {
+            const un = item.unidade || unidade(item.servico_id)
+            const pronto = prontoDoItem(item)
+            return (
+              <div key={item.id} className="lin">
+                <span className="tx">
+                  <span className="t1">{nome('servico', item.servico_id)} · {nome('torre', item.torre_id)}</span>
+                  <span className="t2">{preco(item.preco_unitario)}/{un} · contratado {quantidade(item.quantidade_contratada, un)}</span>
+                </span>
+                {pronto > 0 ? <Tag tom="info">{quantidade(pronto, un)} a medir</Tag> : <Tag>sem avanço</Tag>}
+              </div>
+            )
+          })}
+        </Cartao>
+      )}
+
+      <Cartao rotulo="Medições"
+        lado={pode.prepararMedicao(role) && ativo && <button className="link" onClick={() => setFolha('medicao')}>+ Nova medição</button>}>
+        {!ativo && <div className="linha-vazia">Só contrato Aprovado / Ativo recebe medição.</div>}
+        {ativo && medicoesDoContrato.length === 0 && <div className="linha-vazia">Nenhuma medição ainda.</div>}
         {medicoesDoContrato.map((m) => (
           <button key={m.id} className={`lin ${m.status === 'Devolvida' ? 'alerta' : ''}`} onClick={() => goto('medicaoDetalhe', { medicaoId: m.id })}>
             <span className="tx">

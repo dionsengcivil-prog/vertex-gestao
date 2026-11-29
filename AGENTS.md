@@ -72,7 +72,9 @@ Ainda não publicado. O padrão combinado: a pessoa diz "sobe pro GitHub", o age
 
 - **A entrada é de mentira.** `pages/Login.jsx` deixa escolher um perfil de exemplo; não há senha. Sai na etapa do Supabase.
 - **"Hoje" é fixo nos dados de exemplo** (`HOJE_MOCK` em `mockData.js`, lido por `hoje()` em `dados.js`). Use sempre `hoje()`, nunca `new Date()`, ou os dias de ciclo e de restrição parada saem errados no exemplo.
-- **O que se grava vale só até recarregar a página.** `dados.js` trabalha numa cópia em memória dos dados de exemplo; não há banco ainda. Foto anexada também some ao recarregar.
+- **O app é meio a meio.** Obras e Suprimentos moram no Supabase (com `.env.local`); o resto ainda é uma cópia em memória dos dados de exemplo e vale só até recarregar a página (foto anexada também some). O mapa está em `banco-resumo.md`. Os códigos curtos dos exemplos (`o1`, `t1`) viram uuid fixo em `lib/idsDoBanco.js`; por isso as colunas que apontam para o que ainda está em memória não têm FK. Nos testes (Node) não há conexão: tudo roda nos dados de exemplo.
+- **Mudou `.env.local`? Reinicie o `npm run dev`.** O Vite só lê as chaves ao subir.
+- **Mudou uma migration? Atualize a foto em `tests/check-schema.mjs` e rode `node supabase/gerar-seed.mjs`** se os dados de exemplo da tabela mudaram.
 - **A permissão é conferida em dois lugares, de propósito:** a tela esconde o botão (`pode.*`) e `dados.js` recusa a gravação (`negado(...)`). Ao criar uma gravação nova, faça os dois; só esconder o botão não protege nada quando o banco entrar.
 - **Mudança de status passa por `lib/fluxos.js`** (avanço, diário, medição). Não mude `status` direto numa tela nem em `dados.js` sem perguntar à transição.
 - **"Seu perfil não pode fazer isso." logo depois de editar `mockData.js` ou `dados.js`, só no `npm run dev`:** o recarregamento a quente zera o usuário guardado em `dados.js`. Recarregue a página e entre de novo.
@@ -81,7 +83,7 @@ Ainda não publicado. O padrão combinado: a pessoa diz "sobe pro GitHub", o age
 - **Visual:** fonte Barlow e Barlow Condensed, guardadas em `src/fonts` (o app não depende de internet para a fonte). Só existem os pesos 400, 600 e 700; pedir outro peso no CSS faz o navegador inventar um negrito falso. Status sempre com ícone + texto (`Tag`), nunca só cor.
 - **Exportar para Excel ainda não existe.** Os botões Exportar mostram um aviso.
 - **Telas com `onda: 2` em `lib/perfis.js`** estão no menu mas abrem "em breve".
-- **Tabela nova nasce fechada para o app** (vale a partir da etapa do banco). Toda tabela precisa de `grant` escrito na migration, só para `authenticated`. Erro "permission denied for table (42501)" é GRANT faltando, não RLS. Nunca `grant all`, nunca `to anon`.
+- **Tabela nova nasce fechada para o app** (vale a partir da etapa do banco). Toda tabela precisa de `grant` escrito na migration, só para `authenticated`. Erro "permission denied for table (42501)" é GRANT faltando, não RLS. Nunca `grant all`. **Exceção provisória combinada com o dono (29/11):** enquanto não há login, `obras` e `suprimentos` têm `grant` e políticas `dev_provisorio_*` abertas também para `anon`; o passo do login (10) fecha isso.
 
 ## Higiene de código (vale para toda mudança)
 
@@ -226,6 +228,9 @@ Esta seção é a passagem de bastão entre conversas. Ao retomar, leia, confira
 - **Estoque e apropriação (29/11, aprovado pelo dono: 13 de 13):** tela Estoque (abas Saldo e Apropriação), tela Insumo (histórico), Nova saída (Saída, Transferência, Estorno), Novo insumo; validar nota cria as Entradas. Regra em `lib/estoque.js`, 48 testes em `tests/estoque.mjs`. Administrativo ganhou Estoque no menu (segue a matriz).
 - **Orçamento e Financeiro (29/11, aprovado pelo dono na rodada 3):** tela Orçamento (só gerente: nova linha, editar, excluir, importar CSV que **substitui** o orçamento da obra), tela Financeiro (por fase e torre, Este mês, por empreiteiro; administrativo vê só notas), bloco 4 do Painel, "previsto" e desvio na Apropriação do Estoque (só a quantidade chega ao Estoque, nunca o valor). Regra em `lib/financeiro.js`, testes em `tests/financeiro.mjs`. Decisões: nota não tem torre e fica em "Fase inteira e notas"; a medição aprovada se divide entre torres na proporção do contratado; "Este mês" só muda o incorrido; diretoria vê custo no módulo 11, não no Financeiro.
 - **Lista do Diário melhorada (29/11, aprovada na rodada 3):** clima em etiquetas, serviços do dia, ocorrência e as 4 fotos mais novas em miniatura.
+- **Planejamento (29/11):** Last Planner em 4 abas (EAP, longo, médio e curto prazo), importar planilha .xlsx com conferência (SheetJS carregado sob demanda em `lib/planilhaXlsx.js`), `cronograma-exemplo.xlsx` como modelo. Lê e grava no Supabase (tabelas do plano, migrations em `supabase/`), com a camada única `lerLinhasDoPlano`/`criarLinhasDoPlano`/`atualizarLinhaDoPlano`/`apagarAtividadesDoPlano` em `dados.js`. Regra em `lib/planejamento.js` e `lib/planilha.js`.
+- **Medições de empreiteiros (29/11, validado pelo dono por etapa):** contratos em Kanban, ficha do contrato e digitação da medição item a item do escopo. Telas `medicaoFluxo.jsx` e `medicaoValor.jsx`; testes em `tests/contratos.mjs`.
+- **Qualidade (29/11, validada pelo dono nas 4 etapas):** abas Pendências (vistoria com foto, prazo, vencido, observações com carimbo), FVS (modelos, vistoria item a item, NC com linha do tempo) e Gemba Walk (7 desperdícios, quadro de 3 colunas, ranking), mais o Relatório para imprimir/PDF, que respeita os filtros ligados. Regra em `lib/qualidade.js`; testes em `tests/qualidade.mjs`, `fvs.mjs` e `gemba.mjs`. Decisões: lançam gerente, planejador e assistente; só gerente e planejador fecham NC e editam modelos; o mestre não vê; fotos de exemplo são quadros gerados no código; nome no relatório: "VERTEX". Ainda só em memória.
 - **GitHub:** repositório privado `dionsengcivil-prog/vertex-gestao`, ramo `main`. Autor dos envios: o e-mail da conta do GitHub do dono, configurado só neste repositório.
 - **Cópia de segurança de 15/11/2026** em `C:\Projetos\copias-de-seguranca\`, com `COMO-RESTAURAR.txt` ao lado.
 - **Página de testes:** "Testes do VERTEX - Gestão de Obras", publicada em https://claude.ai/artifact/Fs6Z7EjjCYYFcUUe3LT4EK (privada do dono). As marcas ficam no banco da página: coleção `itens`, documento `rodada/atual`. Itens aprovados saem da página e viram linha em `docs/DIARIO.md`. O campo `ordem` aceita decimal, para encaixar item novo no meio.
@@ -233,17 +238,18 @@ Esta seção é a passagem de bastão entre conversas. Ao retomar, leia, confira
 ### Pela metade
 
 - **Página de testes:** rodadas 3 e 4 fecharam em 29/11 (no `docs/DIARIO.md`); nada a testar agora.
-- **Nada de 29/11 está no git nem no GitHub** (correções de Notas, Estoque, Orçamento e Financeiro, lista do Diário, Suprimentos). Tocam em `src/lib/dados.js` e no fluxo de dinheiro: rodar `/code-review` antes de subir.
+- **No GitHub até o commit `2e91187`** (tudo de 29/11 revisado). Só no computador: o commit "excluir só o gerente" (`8da7026`) e, sem commit, o back-end de Suprimentos, o Planejamento, as Medições e a Qualidade. Toca em `dados.js` e `supabase.js`: rodar `/code-review` antes de subir.
+- **Back-end de Suprimentos (29/11):** projeto Supabase `vertex-gestao` (sa-east-1) criado; tabelas `obras` e `suprimentos` com RLS provisória; seed plantado; seletor de obra lê do banco; Suprimentos lê e grava no banco. Conferido por mim na tela (criar, F5, excluir). Na rodada 5 o dono marcou "Funcionou", mas o banco não tinha a gravação: refazer. Falta também o dono testar o Planejamento com banco (eu confiro as gravações pelo MCP do Supabase).
 - **Cronograma de suprimentos (29/11, aprovado pelo dono: 14 de 14):** telas Suprimentos e Suprimento, menu de 6 perfis, regra em `lib/suprimentos.js`, 59 testes em `tests/suprimentos.mjs`. O pedido do dono chegou como "Materiais (Kanban)" de um modelo do professor; decidiu-se seguir o plano (lista com cinco datas, sem Kanban) e só aproveitar do modelo os contadores, os dias na etapa e o lead time. A conferência do que chegou continua em Notas. Excluir linha é só do gerente (decisão do dono, 29/11). A tabela `suprimentos` foi escrita no `PRD-BACKEND.md`.
 - **Combinado de Notas ainda não feito:** anexo só em foto, sem PDF.
 - **Nome do dono:** o plano não traz; na seção do checklist está "o dono do projeto, gerente de obras".
 
 ### Próximo passo
 
-1. Rodadas 1 a 4 fecharam em 29/11 (no `docs/DIARIO.md`). O projeto Supabase ainda não foi criado: o conector está ligado, mas o dono disse "não agora".
+1. Rodadas 1 a 4 fecharam em 29/11 (no `docs/DIARIO.md`). Rodada 5 (banco do Suprimentos) na página de testes.
 2. Revisão de código de tudo de 29/11; subir pro GitHub quando o dono pedir.
-3. Depois, seguir a Onda 2: Solicitações, resumos da Diretoria e do Cliente.
-4. Só com a Onda 1 testada pelo dono: etapa do banco (Supabase) da skill `criar-app-v3`, seguindo a tabela "Quando o banco de dados entra" do checklist acima.
+3. Depois, seguir a Onda 2: Solicitações, resumos da Diretoria e do Cliente. Qualidade, Planejamento e Medições já estão prontos.
+4. Levar os outros módulos para o banco, um por vez, seguindo a tabela "Quando o banco de dados entra" do checklist acima e o `banco-resumo.md`.
 
 ### Para quem retoma
 

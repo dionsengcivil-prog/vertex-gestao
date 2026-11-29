@@ -69,7 +69,7 @@ conferir('planilha sem coluna obrigatória é recusada inteira',
 const conta = resumoFinanceiro({
   fases: [{ id: 'f1' }], torres: [{ id: 'ta', fase_id: 'f1' }, { id: 'tb', fase_id: 'f1' }],
   orcamentos: [{ fase_id: 'f1', torre_id: null, categoria: 'Receita', valor_previsto: 1000 }, { fase_id: 'f1', torre_id: 'ta', categoria: 'Mão de obra', valor_previsto: 500 }],
-  contratos: [{ id: 'c', status: 'Ativo' }],
+  contratos: [{ id: 'c', status: 'Aprovado / Ativo' }],
   // contratado 300 em ta e 100 em tb; medido 200 → 150 em ta e 50 em tb
   itens: [{ contrato_id: 'c', torre_id: 'ta', quantidade_contratada: 3, preco_unitario: 100 }, { contrato_id: 'c', torre_id: 'tb', quantidade_contratada: 1, preco_unitario: 100 }],
   medicoes: [{ contrato_id: 'c', status: 'Aprovada', valor_total: 120, aprovado_em: '2026-10-30T10:00:00Z' }, { contrato_id: 'c', status: 'Aprovada', valor_total: 80, aprovado_em: '2026-11-02' }, { contrato_id: 'c', status: 'Em preparo', valor_total: null }],
@@ -116,7 +116,7 @@ entrar(planejador)
 const { data: fin } = await dados.carregarFinanceiro('2026-11-01')
 const [f1, f2] = fin.fases
 conferir('Fase 1: receita, custo, comprometido, incorrido, no mês, estimado e saldo',
-  campos(f1, COLS), [42000000, 7832500, 3062400, 2145350, 1876450, 5207750, 2624750])
+  campos(f1, COLS), [42000000, 7832500, 3080400, 2157350, 1888450, 5237750, 2594750]) // Drywall (CT-006): +30.000 ao entrar ativo; 12.000 já medidos (boletim nº 1, em nov/26) saem do comprometido e vão para o incorrido
 conferir('Fase 2: só a nota a validar e o orçamento', campos(f2, ['receita', 'custo', 'comprometido', 'incorrido']), [30000000, 2800000, 9750, 0])
 const somaDasPartes = (c) => Math.round((f1.torres.reduce((s, t) => s + t[c], 0) + f1.semTorre[c]) * 100) / 100
 conferir('a fase é a soma das torres com o "sem torre", sem sobrar centavo', ['custo', 'comprometido', 'incorrido'].map(somaDasPartes), [f1.custo, f1.comprometido, f1.incorrido])

@@ -1,6 +1,8 @@
 // Orçamento e Financeiro: regra pura. Os textos de categoria são os do CHECK
 // de `orcamentos` no PRD-BACKEND; as contas seguem "Números calculados" de lá.
 
+import { STATUS_ATIVO } from './medicao.js'
+
 export const CATEGORIAS = ['Receita', 'Mão de obra', 'Material', 'Equipamento', 'Outros']
 
 const centavos = (v) => Math.round(v * 100) / 100
@@ -113,7 +115,7 @@ export function resumoFinanceiro({ fases, torres, orcamentos, contratos, itens, 
     const aprovadas = medicoes.filter((m) => m.contrato_id === c.id && m.status === 'Aprovada')
     const medido = aprovadas.reduce((s, m) => s + (m.valor_total || 0), 0)
     const medidoNoPeriodo = aprovadas.filter((m) => noPeriodo(dataDe(m.aprovado_em))).reduce((s, m) => s + (m.valor_total || 0), 0)
-    const aMedir = c.status === 'Ativo' ? Math.max(0, contratado - medido) : 0
+    const aMedir = c.status === STATUS_ATIVO ? Math.max(0, contratado - medido) : 0
     for (const i of doContrato) {
       const parte = (i.quantidade_contratada * i.preco_unitario) / contratado
       const faseId = faseDaTorre.get(i.torre_id)

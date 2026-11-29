@@ -6,15 +6,28 @@
 // dentro. As telas nunca passam obra_id, e por isso nenhuma consegue esquecer
 // o filtro nem gravar na obra errada.
 //
-// Hoje o miolo trabalha numa cópia dos dados de exemplo, em memória: o que se
-// grava vale até recarregar a página. Na etapa do Supabase, troca-se só o
-// miolo de cada função; os nomes e o formato { data, erro } não mudam.
+// Obras e Suprimentos já moram no banco (Supabase), quando há .env.local. O
+// resto trabalha numa cópia dos dados de exemplo, em memória: o que se grava
+// vale até recarregar a página. Cada módulo troca só o miolo das funções; os
+// nomes e o formato { data, erro } não mudam. Só este arquivo chama supabase.from.
 import * as mock from './mockData.js'
+import { supabase } from './supabase.js'
+import { doBanco, linhaDoBanco, linhaParaBanco, paraBanco } from './idsDoBanco.js'
+import { soColunas } from './esquema.js'
 import { pode } from './perfis.js'
-import { resumoDoContrato, valorDaMedicao } from './medicao.js'
+import {
+  CONTA_NO_ACUMULADO, STATUS_ATIVO, itemQuePassaDeCem, etapaAnterior, podeConcluirContrato, proximaEtapa, quantidadeQueCabe, resumoDoContrato,
+  textoDoFaltante, unidadeDoServico, valorDaMedicao, valorTotalDoContrato, validarContratoGlobal, validarItensDoEscopo,
+  validarValorDoBoletim,
+} from './medicao.js'
 import { previstoDeInsumos, resumoDeNotas, resumoFinanceiro, validarLinhaDoOrcamento } from './financeiro.js'
 import { entradasDaNota, validarMovimento } from './estoque.js'
 import { CAMPOS_SEMPRE_EDITAVEIS, etapaDoSuprimento, validarChegada, validarPedido, validarSuprimento } from './suprimentos.js'
+import {
+  RESPOSTAS_FVS, acrescentarObservacao, carimbo, podeFinalizarVistoria, proximoCodigo, proximoNumeroDePendencia, todosOsItens,
+  statusVizinho, transicaoDaNc, transicaoDaPendencia, validarModeloFvs, validarNc, validarObservacao, validarPendencia,
+} from './qualidade.js'
+import { STATUS_KANBAN, proximaOrdem, validarAtividadeDoPlano as validarAtividadeDaEap, validarCalendarioDoPlano, validarCausaDoPlano, validarProgressoDoPlano, validarRestricaoDoPlano, validarSubtarefaDoPlano } from './planejamento.js'
 import {
   avancoEditavel, diarioEditavel, medicaoEditavel, podeEntrarNaMedicao, transicaoDaMedicao,
   transicaoDoAvanco, transicaoDoDiario, validarAtividade, validarAvanco, validarCiclo, validarObra,
@@ -22,6 +35,10 @@ import {
 } from './fluxos.js'
 
 const copiar = (lista) => lista.map((linha) => ({ ...linha }))
+// Cópia profunda, para linhas com listas e objetos dentro (grupos de ficha, respostas, linha do tempo).
+const clonarBase = (lista) => JSON.parse(JSON.stringify(lista))
+// A subtarefa é uma lista dentro da atividade: copiada também, para a tela não mexer no original.
+const copiarAtividade = (a) => ({ ...a, subtarefas: a.subtarefas.map((s) => ({ ...s })) })
 
 // As "tabelas", com os nomes do PRD-BACKEND.
 const t = {
@@ -51,6 +68,14 @@ const t = {
   movimentos_estoque: copiar(mock.mockMovimentosEstoque),
   orcamentos: copiar(mock.mockOrcamentos),
   suprimentos: copiar(mock.mockSuprimentos),
+  planejamento_atividades: mock.mockPlanejamentoAtividades.map(copiarAtividade),
+  planejamento_restricoes: copiar(mock.mockPlanejamentoRestricoes),
+  planejamento_calendario: copiar(mock.mockPlanejamentoCalendario),
+  pendencias: copiar(mock.mockPendencias),
+  fvs_modelos: clonarBase(mock.mockFvsModelos),
+  fvs_vistorias: clonarBase(mock.mockFvsVistorias),
+  fvs_ncs: clonarBase(mock.mockFvsNcs),
+  gemba: clonarBase(mock.mockGembaObservacoes),
 }
 
 let obraAtual = null
@@ -94,6 +119,32 @@ function negado(permissao) {
   return usuario && permissao(usuario.role) ? null : 'Seu perfil não pode fazer isso.'
 }
 
+// ---------- Banco (Supabase) ----------
+// Obras e Suprimentos moram no banco quando existe .env.local com as chaves;
+// sem ele (e nos testes, que rodam no Node), tudo segue nos dados de exemplo.
+// Os outros módulos continuam nos dados de exemplo até a vez deles.
+const noBanco = Boolean(supabase) && !mock.USAR_MOCK_SUPRIMENTOS
+
+const ERRO_AO_SALVAR = 'Não foi possível salvar. Confira a conexão e tente de novo.'
+const ERRO_AO_CARREGAR = 'Não foi possível carregar. Confira a conexão e tente de novo.'
+
+// Chama o banco sem deixar uma queda de rede virar tela em branco.
+async function chamar(consulta) {
+  try {
+    return await consulta()
+  } catch {
+    return { data: null, error: { code: 'rede' } }
+  }
+}
+
+// Traduz o erro do banco para uma frase que a tela mostra.
+function erroDoBanco(error, padrao = ERRO_AO_SALVAR) {
+  if (error.code === '23514' || error.code === '23502') return 'O banco recusou: algum campo está fora do permitido. Confira e tente de novo.'
+  if (error.code === '23505') return 'O banco recusou: já existe um registro com este código.'
+  if (error.code === '42501') return 'O banco recusou por falta de permissão.'
+  return padrao
+}
+
 // ---------- Entrada e obras ----------
 
 export function listarUsuariosDeExemplo() {
@@ -105,8 +156,19 @@ export function buscarPerfil(profileId) {
   return perfil ? resposta({ ...perfil }) : falha('Usuário não encontrado.')
 }
 
-// Só as obras em que a pessoa está em `membros`.
-export function listarObrasDoUsuario(profileId) {
+// Só as obras em que a pessoa está em `membros`. A lista de obras vem do banco;
+// `membros` ainda mora nos dados de exemplo até o passo do login.
+export async function listarObrasDoUsuario(profileId) {
+  if (noBanco) {
+    const { data, error } = await chamar(() => supabase.from('obras').select('*').order('codigo'))
+    if (error) return falha(erroDoBanco(error, ERRO_AO_CARREGAR))
+    // O que veio do banco passa a valer também para as outras telas (Estrutura, códigos repetidos).
+    for (const obra of data.map(linhaDoBanco)) {
+      const daMemoria = t.obras.find((o) => o.id === obra.id)
+      if (daMemoria) Object.assign(daMemoria, soColunas('obras', obra))
+      else t.obras.push(soColunas('obras', obra))
+    }
+  }
   const ids = t.membros.filter((m) => m.profile_id === profileId).map((m) => m.obra_id)
   return resposta(copiar(t.obras.filter((o) => ids.includes(o.id))))
 }
@@ -251,6 +313,486 @@ export function removerRestricao(restricaoId) {
   return resposta({ ...restricao })
 }
 
+// ---------- Planejamento (Last Planner) ----------
+// Uma lista só de atividades: EAP, cronograma, Kanban e PPC leem a mesma. Com
+// banco (.env.local), as três tabelas moram no Supabase; sem ele, nos dados de
+// exemplo, em memória. Só o acesso às tabelas (abaixo) conhece a diferença: as
+// funções públicas são iguais nos dois casos.
+
+const CALENDARIO_PADRAO = { sabado: false, feriados: [] }
+const noBancoDoPlanejamento = Boolean(supabase) && !mock.USAR_MOCK_PLANEJAMENTO
+const TABELA_ATIVIDADES = 'planejamento_atividades'
+const TABELA_RESTRICOES = 'planejamento_restricoes'
+const TABELA_CALENDARIO = 'planejamento_calendario'
+const PREFIXO_DA_TABELA = { planejamento_atividades: 'pa', planejamento_restricoes: 'rs', planejamento_calendario: 'cal' }
+
+// Do jeito que o app usa: progresso é número e subtarefas é sempre uma lista.
+const paraApp = (tabela, linha) => (tabela === TABELA_ATIVIDADES
+  ? { ...linha, progresso: Number(linha.progresso), subtarefas: linha.subtarefas || [] }
+  : linha)
+const copiarLinha = (tabela, linha) => (tabela === TABELA_ATIVIDADES ? copiarAtividade(linha) : { ...linha })
+
+// Acesso às tabelas da obra em uso. Cada função devolve { data, erro }.
+async function lerLinhasDoPlano(tabela) {
+  if (!noBancoDoPlanejamento) return resposta(daObra(t[tabela]).map((l) => paraApp(tabela, copiarLinha(tabela, l))))
+  let consulta = supabase.from(tabela).select('*').eq('obra_id', paraBanco(obraAtual))
+  if (tabela === TABELA_ATIVIDADES) consulta = consulta.order('ordem')
+  const { data, error } = await chamar(() => consulta)
+  if (error) return falha(erroDoBanco(error, ERRO_AO_CARREGAR))
+  return resposta(data.map((l) => paraApp(tabela, linhaDoBanco(l))))
+}
+
+async function lerLinhaDoPlano(tabela, id) {
+  if (!noBancoDoPlanejamento) {
+    const linha = achar(t[tabela], id)
+    return linha ? resposta(paraApp(tabela, copiarLinha(tabela, linha))) : falha('Registro não encontrado nesta obra.')
+  }
+  const { data, error } = await chamar(() => supabase.from(tabela).select('*')
+    .eq('obra_id', paraBanco(obraAtual)).eq('id', paraBanco(id)).maybeSingle())
+  if (error) return falha(erroDoBanco(error, ERRO_AO_CARREGAR))
+  if (!data) return falha('Registro não encontrado nesta obra.')
+  return resposta(paraApp(tabela, linhaDoBanco(data)))
+}
+
+// Cria as linhas em lote, na ordem dada (o pai antes do filho). Se um lote falhar,
+// as atividades que já entraram são apagadas: não fica metade da importação.
+async function criarLinhasDoPlano(tabela, linhas) {
+  if (!noBancoDoPlanejamento) {
+    return resposta(linhas.map((l) => {
+      const nova = { id: novoId(PREFIXO_DA_TABELA[tabela]), obra_id: obraAtual, ...l }
+      t[tabela].push(nova)
+      return paraApp(tabela, copiarLinha(tabela, nova))
+    }))
+  }
+  const criadas = []
+  for (let i = 0; i < linhas.length; i += 500) {
+    const lote = linhas.slice(i, i + 500).map((l) => linhaParaBanco(soColunas(tabela, { ...l, obra_id: obraAtual })))
+    const { data, error } = await chamar(() => supabase.from(tabela).insert(lote).select())
+    if (error) {
+      if (tabela === TABELA_ATIVIDADES) await apagarAtividadesDoPlano(criadas.map((c) => c.id))
+      return falha(erroDoBanco(error))
+    }
+    criadas.push(...data.map((l) => paraApp(tabela, linhaDoBanco(l))))
+  }
+  return resposta(criadas)
+}
+
+async function atualizarLinhaDoPlano(tabela, id, mudancas) {
+  if (!noBancoDoPlanejamento) {
+    const linha = achar(t[tabela], id)
+    if (!linha) return falha('Registro não encontrado nesta obra.')
+    Object.assign(linha, mudancas)
+    return resposta(paraApp(tabela, copiarLinha(tabela, linha)))
+  }
+  const { data, error } = await chamar(() => supabase.from(tabela)
+    .update(linhaParaBanco(soColunas(tabela, mudancas)))
+    .eq('obra_id', paraBanco(obraAtual)).eq('id', paraBanco(id)).select().maybeSingle())
+  if (error) return falha(erroDoBanco(error))
+  if (!data) return falha('Registro não encontrado nesta obra.')
+  return resposta(paraApp(tabela, linhaDoBanco(data)))
+}
+
+// Apaga atividades pelo id. No banco, as restrições ligadas caem junto (on delete cascade).
+async function apagarAtividadesDoPlano(ids) {
+  if (!ids.length) return resposta(true)
+  if (!noBancoDoPlanejamento) {
+    const apagar = new Set(ids)
+    t[TABELA_RESTRICOES] = t[TABELA_RESTRICOES].filter((r) => !(r.obra_id === obraAtual && apagar.has(r.atividade_id)))
+    t[TABELA_ATIVIDADES] = t[TABELA_ATIVIDADES].filter((a) => !(a.obra_id === obraAtual && apagar.has(a.id)))
+    return resposta(true)
+  }
+  for (let i = 0; i < ids.length; i += 500) {
+    const { error } = await chamar(() => supabase.from(TABELA_ATIVIDADES).delete()
+      .eq('obra_id', paraBanco(obraAtual)).in('id', ids.slice(i, i + 500).map(paraBanco)))
+    if (error) return falha(erroDoBanco(error))
+  }
+  return resposta(true)
+}
+
+export async function carregarPlanejamento() {
+  const [atividades, restricoes, calendarios] = await Promise.all([
+    lerLinhasDoPlano(TABELA_ATIVIDADES), lerLinhasDoPlano(TABELA_RESTRICOES), lerLinhasDoPlano(TABELA_CALENDARIO),
+  ])
+  const erro = atividades.erro || restricoes.erro || calendarios.erro
+  if (erro) return falha(erro)
+  const cal = calendarios.data[0] || CALENDARIO_PADRAO
+  return resposta({
+    atividades: atividades.data,
+    restricoes: restricoes.data,
+    calendario: { sabado: Boolean(cal.sabado), feriados: [...cal.feriados].sort() },
+  })
+}
+
+// Cria (sem id) ou edita (com id) uma atividade da EAP.
+export async function salvarAtividadePlanejada({ id, titulo, pai_id, inicio, fim }) {
+  const sem = negado(pode.planejarLongo)
+  if (sem) return falha(sem)
+  const lista = await lerLinhasDoPlano(TABELA_ATIVIDADES)
+  if (lista.erro) return falha(lista.erro)
+  const dados = { titulo: (titulo || '').trim(), pai_id: vazio(pai_id), inicio, fim }
+  const erro = validarAtividadeDaEap({ ...dados, id: id || null }, lista.data)
+  if (erro) return falha(erro)
+  if (id) return atualizarLinhaDoPlano(TABELA_ATIVIDADES, id, dados)
+  const nova = { ...dados, ordem: proximaOrdem(lista.data, dados.pai_id), progresso: 0, arquivada: false, kanban: 'A Fazer', causa: null, subtarefas: [] }
+  const criada = await criarLinhasDoPlano(TABELA_ATIVIDADES, [nova])
+  return criada.erro ? falha(criada.erro) : resposta(criada.data[0])
+}
+
+export async function arquivarAtividadePlanejada(id, arquivar) {
+  const sem = negado(pode.planejarLongo)
+  if (sem) return falha(sem)
+  return atualizarLinhaDoPlano(TABELA_ATIVIDADES, id, { arquivada: arquivar })
+}
+
+export async function atualizarProgressoPlanejado(id, progresso) {
+  const sem = negado(pode.planejarLongo)
+  if (sem) return falha(sem)
+  const erro = validarProgressoDoPlano(progresso)
+  if (erro) return falha(erro)
+  return atualizarLinhaDoPlano(TABELA_ATIVIDADES, id, { progresso: Number(progresso) })
+}
+
+// Coluna do Kanban. Concluir apaga a causa de não realização: a atividade feita não tem motivo.
+export async function mudarKanbanPlanejado(id, status) {
+  const sem = negado(pode.operarCurto)
+  if (sem) return falha(sem)
+  if (!STATUS_KANBAN.includes(status)) return falha('Coluna desconhecida.')
+  return atualizarLinhaDoPlano(TABELA_ATIVIDADES, id, status === 'Concluído' ? { kanban: status, causa: null } : { kanban: status })
+}
+
+export async function marcarNaoRealizado(id, causa) {
+  const sem = negado(pode.operarCurto)
+  if (sem) return falha(sem)
+  const erro = validarCausaDoPlano(causa)
+  if (erro) return falha(erro)
+  const atual = await lerLinhaDoPlano(TABELA_ATIVIDADES, id)
+  if (atual.erro) return falha(atual.erro)
+  if (atual.data.kanban === 'Concluído') return falha('Esta atividade está concluída. Mude a coluna antes de marcar como não realizada.')
+  return atualizarLinhaDoPlano(TABELA_ATIVIDADES, id, { causa })
+}
+
+export async function desmarcarNaoRealizado(id) {
+  const sem = negado(pode.operarCurto)
+  if (sem) return falha(sem)
+  return atualizarLinhaDoPlano(TABELA_ATIVIDADES, id, { causa: null })
+}
+
+export async function salvarSubtarefaPlanejada(id, { titulo }) {
+  const sem = negado(pode.operarCurto)
+  if (sem) return falha(sem)
+  const erro = validarSubtarefaDoPlano({ titulo })
+  if (erro) return falha(erro)
+  const atual = await lerLinhaDoPlano(TABELA_ATIVIDADES, id)
+  if (atual.erro) return falha(atual.erro)
+  return atualizarLinhaDoPlano(TABELA_ATIVIDADES, id, {
+    subtarefas: [...atual.data.subtarefas, { id: novoId('st'), titulo: titulo.trim(), feita: false }],
+  })
+}
+
+export async function alternarSubtarefaPlanejada(id, subtarefaId) {
+  const sem = negado(pode.operarCurto)
+  if (sem) return falha(sem)
+  const atual = await lerLinhaDoPlano(TABELA_ATIVIDADES, id)
+  if (atual.erro) return falha(atual.erro)
+  if (!atual.data.subtarefas.some((s) => s.id === subtarefaId)) return falha('Subtarefa não encontrada.')
+  const subtarefas = atual.data.subtarefas.map((s) => (s.id === subtarefaId ? { ...s, feita: !s.feita } : s))
+  return atualizarLinhaDoPlano(TABELA_ATIVIDADES, id, { subtarefas })
+}
+
+export async function salvarRestricaoPlanejada({ atividade_id, tipo, descricao, semana_inicio, prazo, responsavel_id }) {
+  const sem = negado(pode.criarRestricao)
+  if (sem) return falha(sem)
+  const lista = await lerLinhasDoPlano(TABELA_ATIVIDADES)
+  if (lista.erro) return falha(lista.erro)
+  const erro = validarRestricaoDoPlano({ atividade_id, tipo, descricao, semana_inicio, prazo, responsavel_id }, lista.data)
+  if (erro) return falha(erro)
+  const criada = await criarLinhasDoPlano(TABELA_RESTRICOES, [{
+    atividade_id, tipo, descricao: descricao.trim(), semana_inicio, prazo, responsavel_id, resolvida: false,
+  }])
+  return criada.erro ? falha(criada.erro) : resposta(criada.data[0])
+}
+
+// Muda a semana em que a restrição aparece (o botão ◀ ▶ do quadro).
+export async function mudarSemanaDaRestricao(id, semanaInicio) {
+  const sem = negado(pode.criarRestricao)
+  if (sem) return falha(sem)
+  return atualizarLinhaDoPlano(TABELA_RESTRICOES, id, { semana_inicio: semanaInicio })
+}
+
+export async function marcarRestricaoResolvida(id, resolvida) {
+  const sem = negado(pode.criarRestricao)
+  if (sem) return falha(sem)
+  return atualizarLinhaDoPlano(TABELA_RESTRICOES, id, { resolvida })
+}
+
+// Um calendário por obra: cria na primeira vez, depois só atualiza.
+export async function salvarCalendarioPlanejamento(calendario) {
+  const sem = negado(pode.planejarLongo)
+  if (sem) return falha(sem)
+  const erro = validarCalendarioDoPlano(calendario)
+  if (erro) return falha(erro)
+  const novo = { sabado: Boolean(calendario.sabado), feriados: [...calendario.feriados].sort() }
+  const existentes = await lerLinhasDoPlano(TABELA_CALENDARIO)
+  if (existentes.erro) return falha(existentes.erro)
+  if (existentes.data[0]) return atualizarLinhaDoPlano(TABELA_CALENDARIO, existentes.data[0].id, novo)
+  const criado = await criarLinhasDoPlano(TABELA_CALENDARIO, [novo])
+  return criado.erro ? falha(criado.erro) : resposta(criado.data[0])
+}
+
+// Grava a planilha conferida. `itens` vêm de lib/planilha.js já sem erros, na ordem
+// da EAP (o pai sempre antes do filho). "adicionar" soma às atividades que já existem;
+// "substituir" grava as novas e depois apaga as antigas (e as restrições ligadas a elas).
+export async function importarAtividadesPlanejadas(itens, modo) {
+  const sem = negado(pode.planejarLongo)
+  if (sem) return falha(sem)
+  if (modo !== 'adicionar' && modo !== 'substituir') return falha('Escolha se a importação adiciona ou substitui as atividades.')
+  if (!itens.length) return falha('Nada para importar.')
+  if (itens.some((it) => it.erros && it.erros.length)) return falha('Ainda há erros na planilha. Corrija antes de importar.')
+
+  const antigas = await lerLinhasDoPlano(TABELA_ATIVIDADES)
+  if (antigas.erro) return falha(antigas.erro)
+  const substituir = modo === 'substituir'
+
+  // Próxima posição livre em cada nível: raiz (null) e cada pai importado.
+  const proximaPosicao = new Map([[null, substituir ? 1 : proximaOrdem(antigas.data, null)]])
+  const idPorCodigo = new Map()
+  const linhas = []
+  for (const it of itens) {
+    const paiId = it.paiCodigo ? idPorCodigo.get(it.paiCodigo) : null
+    if (it.paiCodigo && !paiId) return falha(`O item ${it.codigo} ficou sem o pai ${it.paiCodigo}. Nada foi gravado.`)
+    const ordem = proximaPosicao.get(paiId ?? null) ?? 1
+    proximaPosicao.set(paiId ?? null, ordem + 1)
+    // O id é criado aqui, antes de gravar, para o filho saber o id do pai.
+    const id = noBancoDoPlanejamento ? crypto.randomUUID() : novoId('pa')
+    idPorCodigo.set(it.codigo, id)
+    linhas.push({
+      id, pai_id: paiId ?? null, ordem, titulo: it.titulo, inicio: it.inicio, fim: it.fim,
+      progresso: 0, arquivada: false, kanban: 'A Fazer', causa: null, subtarefas: [],
+    })
+  }
+
+  const criadas = await criarLinhasDoPlano(TABELA_ATIVIDADES, linhas)
+  if (criadas.erro) return falha(criadas.erro)
+  if (substituir) {
+    const apagadas = await apagarAtividadesDoPlano(antigas.data.map((a) => a.id))
+    if (apagadas.erro) return falha(`As novas atividades entraram, mas as antigas não foram apagadas (${apagadas.erro}). Apague as antigas antes de continuar.`)
+  }
+  return resposta({ total: itens.length })
+}
+
+// ---------- Qualidade ----------
+// Pendências de vistoria (aba 1). Ainda em dados de exemplo, em memória: vale até recarregar a página.
+
+// A hora do carimbo das observações vem do relógio; a data segue o "hoje" dos exemplos.
+const seloAgora = () => carimbo(hoje(), new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
+
+export function carregarQualidade() {
+  const sem = negado(pode.verQualidade)
+  if (sem) return falha(sem)
+  return resposta({
+    pendencias: copiar(daObra(t.pendencias)),
+    modelos: clonarBase(daObra(t.fvs_modelos)),
+    vistorias: clonarBase(daObra(t.fvs_vistorias)),
+    ncs: clonarBase(daObra(t.fvs_ncs)),
+    gemba: clonarBase(daObra(t.gemba)),
+  })
+}
+
+export function salvarPendencia(valores) {
+  const sem = negado(pode.lancarQualidade)
+  if (sem) return falha(sem)
+  const dados = {
+    descricao: (valores.descricao || '').trim(),
+    local: (valores.local || '').trim(),
+    pavimento: vazio((valores.pavimento || '').trim()),
+    empreiteiro_id: valores.empreiteiro_id,
+    responsavel_id: valores.responsavel_id,
+    prazo: valores.prazo,
+    data_vistoria: valores.data_vistoria || hoje(),
+  }
+  const erro = validarPendencia(dados)
+  if (erro) return falha(erro)
+  if (!achar(t.empreiteiros, dados.empreiteiro_id)) return falha('Empresa não encontrada nesta obra.')
+  if (!t.membros.some((m) => m.obra_id === obraAtual && m.profile_id === dados.responsavel_id)) return falha('Este responsável não participa desta obra.')
+  return resposta({ ...inserir(t.pendencias, 'pd', {
+    ...dados, numero_registro: proximoNumeroDePendencia(daObra(t.pendencias)), vistoriado_por_id: usuario.id, status: 'Pendente',
+    foto: vazio(valores.foto), foto_evidencia: null, data_resolucao: null, observacoes: '',
+  }) })
+}
+
+// acao: 'iniciar' (Pendente → Em andamento) ou 'resolver' (Em andamento → Resolvido, com a foto da correção).
+export function mudarStatusDaPendencia(id, acao, { fotoEvidencia = '' } = {}) {
+  const sem = negado(pode.lancarQualidade)
+  if (sem) return falha(sem)
+  const pendencia = achar(t.pendencias, id)
+  if (!pendencia) return falha('Pendência não encontrada nesta obra.')
+  const { status, erro } = transicaoDaPendencia(pendencia, acao, { fotoEvidencia })
+  if (erro) return falha(erro)
+  pendencia.status = status
+  const nota = acao === 'resolver' ? 'Resolvida, com a foto da correção.' : 'Colocada em andamento.'
+  pendencia.observacoes = acrescentarObservacao(pendencia.observacoes, nota, seloAgora())
+  if (acao === 'resolver') {
+    pendencia.foto_evidencia = fotoEvidencia
+    pendencia.data_resolucao = hoje()
+  }
+  return resposta({ ...pendencia })
+}
+
+// A nota nova entra com data e hora, em cima do que já estava escrito.
+export function adicionarObservacaoNaPendencia(id, texto) {
+  const sem = negado(pode.lancarQualidade)
+  if (sem) return falha(sem)
+  const pendencia = achar(t.pendencias, id)
+  if (!pendencia) return falha('Pendência não encontrada nesta obra.')
+  if (!texto || !texto.trim()) return falha('Escreva a observação.')
+  pendencia.observacoes = acrescentarObservacao(pendencia.observacoes, texto, seloAgora())
+  return resposta({ ...pendencia })
+}
+
+// ---------- Qualidade: FVS ----------
+// Modelos de ficha, vistorias (marcar OK, NC ou N.A. em cada item) e não conformidades.
+// Também em dados de exemplo, em memória, por enquanto.
+
+const clonar = (valor) => JSON.parse(JSON.stringify(valor))
+const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+
+// Só gerente e planejador mexem nos modelos. Editar sobe a versão; vistorias antigas guardam a sua cópia.
+export function salvarModeloFvs({ id, nome, categoria, grupos }) {
+  const sem = negado(pode.fecharQualidade)
+  if (sem) return falha(sem)
+  const limpo = {
+    nome: (nome || '').trim(),
+    categoria,
+    grupos: grupos.map((g) => ({
+      nome: (g.nome || '').trim(),
+      itens: g.itens.map((i) => ({ id: i.id || novoId('fi'), titulo: (i.titulo || '').trim() })),
+    })),
+  }
+  const erro = validarModeloFvs(limpo)
+  if (erro) return falha(erro)
+  if (id) {
+    const modelo = achar(t.fvs_modelos, id)
+    if (!modelo) return falha('Modelo não encontrado nesta obra.')
+    Object.assign(modelo, limpo, { versao: modelo.versao + 1 })
+    return resposta(clonar(modelo))
+  }
+  return resposta(clonar(inserir(t.fvs_modelos, 'fm', {
+    ...limpo, codigo: proximoCodigo('FVS-', daObra(t.fvs_modelos).map((m) => m.codigo), 2), versao: 1,
+  })))
+}
+
+export function criarVistoria({ modelo_id, ambiente }) {
+  const sem = negado(pode.lancarQualidade)
+  if (sem) return falha(sem)
+  const modelo = achar(t.fvs_modelos, modelo_id)
+  if (!modelo) return falha('Modelo não encontrado nesta obra.')
+  const local = (ambiente || '').trim()
+  if (!local) return falha('Informe o ambiente. Ex.: Banheiro Social · Térreo.')
+  return resposta(clonar(inserir(t.fvs_vistorias, 'fv', {
+    modelo_id, modelo_codigo: modelo.codigo, modelo_nome: modelo.nome, ambiente: local, grupos: clonar(modelo.grupos),
+    status: 'Em andamento', criada_em: hoje(), criada_por_id: usuario.id, concluida_em: null, respostas: {},
+  })))
+}
+
+// Marca um item da vistoria: OK, NC ou N.A. Marcar NC pede os dados da não conformidade e a cria,
+// ligada ao item. Tirar o NC de um item só é possível enquanto a NC está Aberta; a NC some junto.
+export function responderItemDaVistoria(vistoriaId, itemId, marca, nc = null) {
+  const sem = negado(pode.lancarQualidade)
+  if (sem) return falha(sem)
+  const vistoria = achar(t.fvs_vistorias, vistoriaId)
+  if (!vistoria) return falha('Vistoria não encontrada nesta obra.')
+  if (vistoria.status === 'Concluída') return falha('Vistoria concluída não muda mais.')
+  const item = todosOsItens(vistoria.grupos).find((i) => i.id === itemId)
+  if (!item) return falha('Item não encontrado nesta vistoria.')
+  if (!RESPOSTAS_FVS.includes(marca)) return falha('Escolha OK, NC ou N.A.')
+
+  const atual = daObra(t.fvs_ncs).find((n) => n.vistoria_id === vistoriaId && n.item_id === itemId)
+  if (atual && atual.status !== 'Aberta') return falha(`A ${atual.codigo} já foi encaminhada. Trate a NC em vez de mudar a resposta do item.`)
+
+  let criada = null
+  if (marca === 'NC') {
+    const erro = validarNc(nc || {})
+    if (erro) return falha(erro)
+    if (!t.membros.some((m) => m.obra_id === obraAtual && m.profile_id === nc.responsavel_id)) return falha('Este responsável não participa desta obra.')
+    const dados = {
+      descricao: nc.descricao.trim(), solucao: vazio((nc.solucao || '').trim()), severidade: nc.severidade,
+      responsavel_id: nc.responsavel_id, fotos: [...(nc.fotos || [])],
+    }
+    if (atual) Object.assign(atual, dados)
+    else {
+      criada = inserir(t.fvs_ncs, 'nc', {
+        ...dados, codigo: proximoCodigo('NC-', daObra(t.fvs_ncs).map((n) => n.codigo), 3), vistoria_id: vistoriaId, item_id: itemId,
+        item_numero: item.numero, titulo: item.titulo, ambiente: vistoria.ambiente, status: 'Aberta', aberta_em: hoje(), fechada_em: null,
+        timeline: [{ em: hoje(), hora: horaAgora(), por_id: usuario.id, acao: 'Aberta', nota: '' }],
+      })
+    }
+  } else if (atual) {
+    remover(t.fvs_ncs, atual.id)
+  }
+  vistoria.respostas = { ...vistoria.respostas, [itemId]: marca }
+  return resposta({ vistoria: clonar(vistoria), nc: clonar(criada || atual || null) })
+}
+
+export function finalizarVistoria(vistoriaId) {
+  const sem = negado(pode.lancarQualidade)
+  if (sem) return falha(sem)
+  const vistoria = achar(t.fvs_vistorias, vistoriaId)
+  if (!vistoria) return falha('Vistoria não encontrada nesta obra.')
+  if (vistoria.status === 'Concluída') return falha('Esta vistoria já foi concluída.')
+  if (!podeFinalizarVistoria(vistoria)) return falha('Ainda há item pendente. Marque OK, NC ou N.A. em todos.')
+  Object.assign(vistoria, { status: 'Concluída', concluida_em: hoje() })
+  return resposta(clonar(vistoria))
+}
+
+// acao: 'encaminhar' | 'corrigir' | 'aprovar' | 'reprovar'. Cada mudança entra na linha do tempo da NC.
+// Aprovar e reprovar são de quem fecha (gerente e planejador); os outros passos, de quem lança.
+export function mudarStatusDaNc(ncId, acao, { nota = '' } = {}) {
+  const sem = negado(acao === 'aprovar' || acao === 'reprovar' ? pode.fecharQualidade : pode.lancarQualidade)
+  if (sem) return falha(sem)
+  const nc = achar(t.fvs_ncs, ncId)
+  if (!nc) return falha('Não conformidade não encontrada nesta obra.')
+  const { status, registro, erro } = transicaoDaNc(nc, acao, { nota })
+  if (erro) return falha(erro)
+  nc.status = status
+  nc.fechada_em = status === 'Fechada' ? hoje() : null
+  nc.timeline = [...nc.timeline, { em: hoje(), hora: horaAgora(), por_id: usuario.id, acao: registro, nota: nota.trim() }]
+  return resposta(clonar(nc))
+}
+
+// ---------- Qualidade: Gemba Walk ----------
+// Observações de desperdício feitas caminhando pela obra. Também em dados de exemplo, em memória.
+
+export function salvarObservacaoGemba(valores) {
+  const sem = negado(pode.lancarQualidade)
+  if (sem) return falha(sem)
+  const dados = {
+    local: (valores.local || '').trim(),
+    descricao: (valores.descricao || '').trim(),
+    causa_raiz: (valores.causa_raiz || '').trim(),
+    acao: (valores.acao || '').trim(),
+    desperdicios: [...new Set(valores.desperdicios || [])],
+    responsavel_id: valores.responsavel_id,
+    prazo: vazio(valores.prazo),
+  }
+  const erro = validarObservacao(dados)
+  if (erro) return falha(erro)
+  if (!t.membros.some((m) => m.obra_id === obraAtual && m.profile_id === dados.responsavel_id)) return falha('Este responsável não participa desta obra.')
+  return resposta(clonar(inserir(t.gemba, 'gb', { ...dados, status: 'Pendente', foto: vazio(valores.foto) })))
+}
+
+// Move a observação um passo no quadro: Pendente, Em andamento, Resolvido (para frente ou para trás).
+export function moverObservacaoGemba(id, status) {
+  const sem = negado(pode.lancarQualidade)
+  if (sem) return falha(sem)
+  const observacao = achar(t.gemba, id)
+  if (!observacao) return falha('Observação não encontrada nesta obra.')
+  if (statusVizinho(observacao.status, 'frente') !== status && statusVizinho(observacao.status, 'tras') !== status) {
+    return falha('Mova a observação um passo por vez.')
+  }
+  observacao.status = status
+  return resposta(clonar(observacao))
+}
+
 // ---------- Diário ----------
 
 export function listarDiarios() {
@@ -380,30 +922,96 @@ export function carregarMedicoes() {
   })
 }
 
-export function salvarContrato({ empreiteiro_id, numero, data_inicio }) {
-  const sem = negado(pode.alterarEstrutura)
-  if (sem) return falha(sem)
-  if (daObra(t.contratos).some((c) => c.numero.toUpperCase() === numero.trim().toUpperCase())) return falha('Já existe um contrato com este número nesta obra.')
-  return resposta(inserir(t.contratos, 'c', { empreiteiro_id, numero: numero.trim(), data_inicio, status: 'Ativo' }))
+// Número automático do contrato da obra: CT-001, CT-002... (o maior número + 1).
+function proximoNumeroDeContrato() {
+  const numeros = daObra(t.contratos).map((c) => Number(String(c.numero).replace(/\D/g, '')) || 0)
+  return `CT-${String(Math.max(0, ...numeros) + 1).padStart(3, '0')}`
 }
 
+// Contrato novo nasce em "Em Elaboração", sem valor: o valor entra ao ativar.
+export function salvarContrato({ empreiteiro_id, descricao }) {
+  const sem = negado(pode.alterarEstrutura)
+  if (sem) return falha(sem)
+  if (!achar(t.empreiteiros, empreiteiro_id)) return falha('Empreiteiro não encontrado nesta obra.')
+  const texto = (descricao || '').trim()
+  if (!texto) return falha('Descreva o serviço do contrato.')
+  return resposta(inserir(t.contratos, 'c', {
+    empreiteiro_id, numero: proximoNumeroDeContrato(), descricao: texto, tipo: null, valor_global: null,
+    data_inicio: hoje(), status: 'Em Elaboração',
+  }))
+}
+
+// Anda o contrato uma etapa (para frente ou para trás). Ao ativar, grava o valor:
+// global (valor fechado) ou por escopo (itens). Ao concluir, exige 100% medido.
+export function moverContrato(contratoId, etapa, valor = null) {
+  const sem = negado(pode.alterarEstrutura)
+  if (sem) return falha(sem)
+  const contrato = achar(t.contratos, contratoId)
+  if (!contrato) return falha('Contrato não encontrado nesta obra.')
+  const atual = contrato.status
+  if (proximaEtapa(atual) !== etapa && etapaAnterior(atual) !== etapa) return falha('O contrato só anda uma etapa por vez.')
+
+  if (etapa === STATUS_ATIVO && proximaEtapa(atual) === etapa && !contrato.tipo) {
+    if (!valor) return falha('Cadastre o valor do contrato antes de ativar.')
+    if (valor.tipo === 'Global') {
+      const erro = validarContratoGlobal(valor.valor_global)
+      if (erro) return falha(erro)
+      Object.assign(contrato, { tipo: 'Global', valor_global: Number(valor.valor_global) })
+    } else if (valor.tipo === 'Escopo') {
+      const erro = validarItensDoEscopo(valor.itens)
+      if (erro) return falha(erro)
+      const achouTudo = valor.itens.every((l) => achar(t.servicos, l.servico_id) && achar(t.torres, l.torre_id))
+      if (!achouTudo) return falha('Serviço ou torre não encontrado nesta obra.')
+      for (const l of valor.itens) {
+        inserir(t.contrato_itens, 'i', {
+          contrato_id: contratoId, servico_id: l.servico_id, torre_id: l.torre_id, unidade: l.unidade,
+          preco_unitario: Number(l.preco_unitario), quantidade_contratada: Number(l.quantidade),
+        })
+      }
+      Object.assign(contrato, { tipo: 'Escopo', valor_global: null })
+    } else {
+      return falha('Escolha se o contrato é global ou por escopo.')
+    }
+  }
+
+  if (etapa === 'Concluído') {
+    const resumo = resumoDoContrato(contrato, daObra(t.contrato_itens), daObra(t.medicoes), daObra(t.avancos), daObra(t.contratos))
+    if (!podeConcluirContrato(resumo)) return falha(`Só dá para concluir com tudo medido. Ainda faltam ${textoDoFaltante(resumo)}.`)
+  }
+  if (etapaAnterior(atual) === etapa && atual === STATUS_ATIVO) {
+    const aprovada = daObra(t.medicoes).some((m) => m.contrato_id === contratoId && m.status === 'Aprovada')
+    if (aprovada) return falha('Este contrato tem medição aprovada. Ela não se desfaz, então o contrato não volta de Aprovado / Ativo.')
+  }
+
+  contrato.status = etapa
+  return resposta({ ...contrato })
+}
+
+// Item do contrato por escopo. Só antes de concluir e só em contrato por escopo.
 export function salvarItemDoContrato(contratoId, { servico_id, torre_id, preco_unitario, quantidade_contratada }) {
   const sem = negado(pode.alterarEstrutura)
   if (sem) return falha(sem)
-  if (!achar(t.contratos, contratoId)) return falha('Contrato não encontrado nesta obra.')
+  const contrato = achar(t.contratos, contratoId)
+  if (!contrato) return falha('Contrato não encontrado nesta obra.')
+  if (contrato.tipo === 'Global') return falha('Contrato global não tem itens: o valor é um só.')
+  if (contrato.status === 'Concluído') return falha('Contrato concluído não recebe item novo.')
   if (daObra(t.contrato_itens).some((i) => i.contrato_id === contratoId && i.servico_id === servico_id && i.torre_id === torre_id)) {
     return falha('Este contrato já tem este serviço nesta torre.')
   }
   if (!(Number(preco_unitario) > 0) || !(Number(quantidade_contratada) > 0)) return falha('Preço e quantidade precisam ser maiores que zero.')
+  const servico = achar(t.servicos, servico_id)
   return resposta(inserir(t.contrato_itens, 'i', {
-    contrato_id: contratoId, servico_id, torre_id, preco_unitario: Number(preco_unitario), quantidade_contratada: Number(quantidade_contratada),
+    contrato_id: contratoId, servico_id, torre_id, unidade: unidadeDoServico(servico?.unidade),
+    preco_unitario: Number(preco_unitario), quantidade_contratada: Number(quantidade_contratada),
   }))
 }
 
 export function criarMedicao(contratoId, { periodo_inicio, periodo_fim }) {
   const sem = negado(pode.prepararMedicao)
   if (sem) return falha(sem)
-  if (!achar(t.contratos, contratoId)) return falha('Contrato não encontrado nesta obra.')
+  const contrato = achar(t.contratos, contratoId)
+  if (!contrato) return falha('Contrato não encontrado nesta obra.')
+  if (contrato.status !== STATUS_ATIVO) return falha('Só contrato Aprovado / Ativo recebe medição.')
   if (periodo_fim < periodo_inicio) return falha('O fim do período não pode ser antes do início.')
   const numeros = daObra(t.medicoes).filter((m) => m.contrato_id === contratoId).map((m) => m.numero)
   return resposta(inserir(t.medicoes, 'md', {
@@ -428,14 +1036,68 @@ export function alternarAvancoNaMedicao(medicaoId, avancoId) {
   if (erro) return falha(erro)
   const avanco = achar(t.avancos, avancoId)
   if (!avanco) return falha('Avanço não encontrado nesta obra.')
+  // Os dois modos não se misturam: boletim digitado por item não recebe avanço.
+  if (medicao.itens_digitados && medicao.itens_digitados.length && avanco.medicao_id !== medicaoId) {
+    return falha('Este boletim foi digitado por item e não aceita avanços. Limpe a digitação para usar avanços.')
+  }
   if (avanco.medicao_id === medicaoId) {
     avanco.medicao_id = null
   } else if (podeEntrarNaMedicao(avanco, achar(t.contratos, medicao.contrato_id))) {
+    // Trava em 100%: o avanço não pode passar da quantidade contratada do item.
+    const contrato = achar(t.contratos, medicao.contrato_id)
+    const cabe = quantidadeQueCabe(avanco, contrato, daObra(t.contrato_itens), daObra(t.avancos), daObra(t.medicoes))
+    if (cabe !== null && avanco.quantidade > cabe + 1e-9) {
+      return falha(`Passa de 100% deste item. Ainda cabem ${cabe} do que foi contratado.`)
+    }
     avanco.medicao_id = medicaoId
   } else {
     return falha('Este avanço não pode entrar nesta medição.')
   }
   return resposta({ ...avanco })
+}
+
+// Contrato global: o valor deste boletim (R$). O percentual sai dele, na tela.
+export function salvarValorDoBoletim(medicaoId, valor) {
+  const { medicao, erro } = medicaoAberta(medicaoId)
+  if (erro) return falha(erro)
+  const contrato = achar(t.contratos, medicao.contrato_id)
+  if (contrato.tipo !== 'Global') return falha('Este contrato é por escopo: o valor do boletim vem dos avanços conferidos.')
+  const acumuladoOutros = daObra(t.medicoes)
+    .filter((m) => m.contrato_id === contrato.id && m.id !== medicao.id && CONTA_NO_ACUMULADO.includes(m.status))
+    .reduce((s, m) => s + valorDaMedicao(m, [], [contrato], []), 0)
+  const erroDoValor = validarValorDoBoletim(valor, { valorTotal: valorTotalDoContrato(contrato, []), acumuladoOutros })
+  if (erroDoValor) return falha(erroDoValor)
+  medicao.valor_periodo = Number(valor)
+  return resposta({ ...medicao })
+}
+
+// Contrato por escopo, boletim digitado por item: [{ item_id, quantidade }]. A quantidade é a
+// fonte da verdade (% e R$ saem dela, na tela). Linha vazia ou zero não entra. Nenhum item passa
+// de 100% do contratado, somando avanços e outros boletins. Lista vazia limpa a digitação.
+export function salvarQuantidadesDoBoletim(medicaoId, linhas) {
+  const { medicao, erro } = medicaoAberta(medicaoId)
+  if (erro) return falha(erro)
+  const contrato = achar(t.contratos, medicao.contrato_id)
+  if (contrato.tipo === 'Global') return falha('Contrato global não tem itens: digite o valor do boletim.')
+  if (daObra(t.avancos).some((a) => a.medicao_id === medicaoId)) return falha('Este boletim já tem avanços incluídos. Tire-os para digitar por item.')
+  const limpas = []
+  for (const l of linhas) {
+    const q = Number(l.quantidade)
+    if (l.quantidade === '' || l.quantidade === null || l.quantidade === undefined || q === 0) continue
+    if (!Number.isFinite(q) || q < 0) return falha('A quantidade de cada item precisa ser um número maior que zero.')
+    if (limpas.some((x) => x.item_id === l.item_id)) return falha('Há um item repetido no boletim.')
+    limpas.push({ item_id: l.item_id, quantidade: q })
+  }
+  const itens = daObra(t.contrato_itens)
+  const passou = itemQuePassaDeCem(limpas, contrato, itens, daObra(t.avancos), daObra(t.medicoes), medicaoId)
+  if (passou) {
+    if (passou.semItem) return falha('Item não encontrado neste contrato.')
+    const item = itens.find((i) => i.id === passou.item_id)
+    const servico = achar(t.servicos, item.servico_id)
+    return falha(`${servico ? servico.nome : 'O item'}: passa de 100% do contratado. Ainda cabem ${passou.cabe}.`)
+  }
+  medicao.itens_digitados = limpas
+  return resposta({ ...medicao })
 }
 
 export function salvarMedicao(medicaoId, { desconto, observacao }) {
@@ -454,7 +1116,12 @@ export function mudarStatusDaMedicao(medicaoId, acao, motivo = '') {
   const medicao = achar(t.medicoes, medicaoId)
   if (!medicao) return falha('Medição não encontrada nesta obra.')
   const incluidos = daObra(t.avancos).filter((a) => a.medicao_id === medicaoId)
-  const { status, erro } = transicaoDaMedicao(medicao, acao, { avancosIncluidos: incluidos.length, motivo })
+  // Global não tem avanço: "enviar" pede um valor digitado no boletim.
+  const contrato = achar(t.contratos, medicao.contrato_id)
+  const referencia = contrato?.tipo === 'Global'
+    ? (medicao.valor_periodo > 0 ? 1 : 0)
+    : incluidos.length || (medicao.itens_digitados || []).length
+  const { status, erro } = transicaoDaMedicao(medicao, acao, { avancosIncluidos: referencia, motivo })
   if (erro) return falha(erro)
   if (status === 'Aprovada') {
     medicao.valor_total = valorDaMedicao(medicao, daObra(t.avancos), daObra(t.contratos), daObra(t.contrato_itens))
@@ -477,7 +1144,7 @@ export function carregarObraAtual() {
 
 // Com `id` edita a obra em uso; sem `id` abre uma obra nova. Quem cria a obra
 // entra como membro dela — sem isso não enxergaria a obra que acabou de criar.
-export function salvarObra({ id, nome, codigo, grupo, endereco, cliente, data_inicio, data_meta_entrega, situacao }) {
+export async function salvarObra({ id, nome, codigo, grupo, endereco, cliente, data_inicio, data_meta_entrega, situacao }) {
   const sem = negado(pode.alterarEstrutura)
   if (sem) return falha(sem)
   const dados = {
@@ -498,10 +1165,19 @@ export function salvarObra({ id, nome, codigo, grupo, endereco, cliente, data_in
 
   if (id) {
     if (id !== obraAtual) return falha('Só dá para editar a obra em uso.')
+    if (noBanco) {
+      const { error } = await chamar(() => supabase.from('obras').update(linhaParaBanco(soColunas('obras', { ...dados, id: undefined }))).eq('id', paraBanco(id)))
+      if (error) return falha(erroDoBanco(error))
+    }
     Object.assign(t.obras.find((o) => o.id === id), dados)
     return resposta({ ...dados })
   }
-  const obra = { ...dados, id: novoId('o') }
+  let obra = { ...dados, id: novoId('o') }
+  if (noBanco) {
+    const { data, error } = await chamar(() => supabase.from('obras').insert(linhaParaBanco(soColunas('obras', { ...dados, id: undefined }))).select().single())
+    if (error) return falha(erroDoBanco(error))
+    obra = { ...dados, id: doBanco(data.id) }
+  }
   t.obras.push(obra)
   t.membros.push({ id: novoId('m'), obra_id: obra.id, profile_id: usuario.id })
   return resposta({ ...obra })
@@ -847,12 +1523,39 @@ export function carregarFinanceiro(desde = null) {
 }
 
 // ---------- Cronograma de suprimentos (data e quantidade, nenhum valor) ----------
+// Mora no banco quando há conexão (noBanco). Insumos, fornecedores, fases e
+// torres continuam nos dados de exemplo: a linha guarda o código traduzido.
 
-export function carregarSuprimentos() {
+// Acha a linha da obra em uso: no banco ou nos dados de exemplo. Só as
+// gravações usam, por isso a falha de rede aqui diz que não salvou.
+async function lerSuprimento(id) {
+  if (!noBanco) return { linha: achar(t.suprimentos, id) || null }
+  const { data, error } = await chamar(() => supabase.from('suprimentos').select('*')
+    .eq('obra_id', paraBanco(obraAtual)).eq('id', paraBanco(id)).maybeSingle())
+  if (error) return { erro: erroDoBanco(error) }
+  return { linha: data ? linhaDoBanco(data) : null }
+}
+
+// Grava as mudanças numa linha que já existe. Devolve { data, erro }.
+async function mudarSuprimento(linha, mudancas) {
+  if (!noBanco) return resposta({ ...Object.assign(linha, mudancas) })
+  const { data, error } = await chamar(() => supabase.from('suprimentos').update(linhaParaBanco(soColunas('suprimentos', mudancas)))
+    .eq('obra_id', paraBanco(obraAtual)).eq('id', paraBanco(linha.id)).select().single())
+  if (error) return falha(erroDoBanco(error))
+  return resposta(linhaDoBanco(data))
+}
+
+export async function carregarSuprimentos() {
   const sem = negado(pode.verSuprimentos)
   if (sem) return falha(sem)
+  let suprimentos = copiar(daObra(t.suprimentos))
+  if (noBanco) {
+    const { data, error } = await chamar(() => supabase.from('suprimentos').select('*').eq('obra_id', paraBanco(obraAtual)))
+    if (error) return falha(erroDoBanco(error, ERRO_AO_CARREGAR))
+    suprimentos = data.map(linhaDoBanco)
+  }
   return resposta({
-    suprimentos: copiar(daObra(t.suprimentos)),
+    suprimentos,
     insumos: copiar(daObra(t.insumos)).sort((a, b) => a.nome.localeCompare(b.nome)),
     // Só o nome: o cronograma não carrega nada de nota nem de preço.
     fornecedores: daObra(t.fornecedores).map((f) => ({ id: f.id, nome: f.nome })).sort((a, b) => a.nome.localeCompare(b.nome)),
@@ -889,82 +1592,93 @@ function linhaDoSuprimento(v) {
 
 // Sem id cria (entra como A pedir); com id edita. Depois de Pedido feito, só
 // necessidade, prazo e observação mudam; linha Entregue não muda.
-export function salvarSuprimento({ id, ...valores }) {
+export async function salvarSuprimento({ id, ...valores }) {
   const sem = negado(pode.planejarSuprimento)
   if (sem) return falha(sem)
   if (!id) {
     const { linha, erro } = linhaDoSuprimento(valores)
     if (erro) return falha(erro)
-    return resposta({ ...inserir(t.suprimentos, 'su', {
+    const nova = {
       ...linha, fornecedor_id: null, data_pedido: null, data_prometida: null, data_chegada: null, observacao_chegada: null,
       criado_por_id: usuario.id, criado_em: hoje(), pedido_por_id: null, chegada_por_id: null,
-    }) })
+    }
+    if (!noBanco) return resposta({ ...inserir(t.suprimentos, 'su', nova) })
+    const { data, error } = await chamar(() => supabase.from('suprimentos')
+      .insert(linhaParaBanco(soColunas('suprimentos', { ...nova, obra_id: obraAtual }))).select().single())
+    if (error) return falha(erroDoBanco(error))
+    return resposta(linhaDoBanco(data))
   }
-  const existente = achar(t.suprimentos, id)
+  const { linha: existente, erro: semLinha } = await lerSuprimento(id)
+  if (semLinha) return falha(semLinha)
   if (!existente) return falha('Suprimento não encontrado nesta obra.')
   const etapa = etapaDoSuprimento(existente)
   if (etapa === 'Entregue') return falha('Este suprimento já chegou. Desfaça a chegada para corrigir.')
-  const pedido = etapa === 'Pedido feito'
-  const base = pedido
+  const base = etapa === 'Pedido feito'
     ? { ...existente, ...Object.fromEntries(CAMPOS_SEMPRE_EDITAVEIS.map((c) => [c, valores[c]])) }
     : valores
   const { linha, erro } = linhaDoSuprimento(base)
   if (erro) return falha(erro)
-  return resposta({ ...Object.assign(existente, linha) })
+  return mudarSuprimento(existente, linha)
 }
 
-export function excluirSuprimento(id) {
+export async function excluirSuprimento(id) {
   const sem = negado(pode.apagarSuprimento)
   if (sem) return falha(sem)
-  const existente = achar(t.suprimentos, id)
+  const { linha: existente, erro } = await lerSuprimento(id)
+  if (erro) return falha(erro)
   if (!existente) return falha('Suprimento não encontrado nesta obra.')
   if (etapaDoSuprimento(existente) !== 'A pedir') return falha('Só se exclui suprimento ainda a pedir. Desfaça o pedido antes.')
-  remover(t.suprimentos, id)
+  if (!noBanco) {
+    remover(t.suprimentos, id)
+    return resposta(true)
+  }
+  const { error } = await chamar(() => supabase.from('suprimentos').delete().eq('obra_id', paraBanco(obraAtual)).eq('id', paraBanco(id)))
+  if (error) return falha(erroDoBanco(error))
   return resposta(true)
 }
 
-export function registrarPedido(id, { fornecedor_id, novo_fornecedor, data_pedido, data_prometida }) {
+export async function registrarPedido(id, { fornecedor_id, novo_fornecedor, data_pedido, data_prometida }) {
   const sem = negado(pode.registrarPedido)
   if (sem) return falha(sem)
-  const s = achar(t.suprimentos, id)
+  const { linha: s, erro: semLinha } = await lerSuprimento(id)
+  if (semLinha) return falha(semLinha)
   if (!s) return falha('Suprimento não encontrado nesta obra.')
   const erro = validarPedido(s, { data_pedido, data_prometida }, hoje())
   if (erro) return falha(erro)
   if (!fornecedor_id && !(novo_fornecedor || '').trim()) return falha('Escolha um fornecedor da lista ou escreva o nome de um novo.')
   const fornecedor = acharOuCriar(t.fornecedores, 'fo', fornecedor_id, novo_fornecedor, { cnpj: null })
   if (!fornecedor) return falha('Fornecedor não encontrado nesta obra.')
-  Object.assign(s, { fornecedor_id: fornecedor.id, data_pedido, data_prometida, pedido_por_id: usuario.id })
-  return resposta({ ...s })
+  return mudarSuprimento(s, { fornecedor_id: fornecedor.id, data_pedido, data_prometida, pedido_por_id: usuario.id })
 }
 
 // Volta para A pedir, para corrigir pedido registrado por engano.
-export function desfazerPedido(id) {
+export async function desfazerPedido(id) {
   const sem = negado(pode.registrarPedido)
   if (sem) return falha(sem)
-  const s = achar(t.suprimentos, id)
+  const { linha: s, erro } = await lerSuprimento(id)
+  if (erro) return falha(erro)
   if (!s) return falha('Suprimento não encontrado nesta obra.')
   if (etapaDoSuprimento(s) !== 'Pedido feito') return falha('Só se desfaz o pedido de linha com pedido feito e sem chegada.')
-  Object.assign(s, { fornecedor_id: null, data_pedido: null, data_prometida: null, pedido_por_id: null })
-  return resposta({ ...s })
+  return mudarSuprimento(s, { fornecedor_id: null, data_pedido: null, data_prometida: null, pedido_por_id: null })
 }
 
-export function registrarChegada(id, { data_chegada, observacao }) {
+export async function registrarChegada(id, { data_chegada, observacao }) {
   const sem = negado(pode.registrarChegada)
   if (sem) return falha(sem)
-  const s = achar(t.suprimentos, id)
+  const { linha: s, erro: semLinha } = await lerSuprimento(id)
+  if (semLinha) return falha(semLinha)
   if (!s) return falha('Suprimento não encontrado nesta obra.')
   const erro = validarChegada(s, { data_chegada }, hoje())
   if (erro) return falha(erro)
-  Object.assign(s, { data_chegada, observacao_chegada: vazio((observacao || '').trim()), chegada_por_id: usuario.id })
-  return resposta({ ...s })
+  return mudarSuprimento(s, { data_chegada, observacao_chegada: vazio((observacao || '').trim()), chegada_por_id: usuario.id })
 }
 
-export function desfazerChegada(id) {
+export async function desfazerChegada(id) {
   const sem = negado(pode.registrarChegada)
   if (sem) return falha(sem)
-  const s = achar(t.suprimentos, id)
+  const { linha: s, erro } = await lerSuprimento(id)
+  if (erro) return falha(erro)
   if (!s) return falha('Suprimento não encontrado nesta obra.')
   if (etapaDoSuprimento(s) !== 'Entregue') return falha('Este suprimento ainda não chegou.')
-  Object.assign(s, { data_chegada: null, observacao_chegada: null, chegada_por_id: null })
-  return resposta({ ...s })
+  return mudarSuprimento(s, { data_chegada: null, observacao_chegada: null, chegada_por_id: null })
 }

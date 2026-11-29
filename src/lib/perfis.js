@@ -18,6 +18,8 @@ export const TELAS = {
   painel: { nome: 'Painel', icone: 'painel' },
   avanco: { nome: 'Avanço', icone: 'avanco' },
   programacao: { nome: 'Programação', curto: 'Program.', icone: 'programacao' },
+  planejamento: { nome: 'Planejamento', curto: 'Planej.', icone: 'planejamento' },
+  qualidade: { nome: 'Qualidade', curto: 'Qualid.', icone: 'qualidade' },
   medicao: { nome: 'Medição', icone: 'medicao' },
   diario: { nome: 'Diário', icone: 'diario' },
   estrutura: { nome: 'Estrutura', icone: 'estrutura' },
@@ -35,9 +37,9 @@ export const TELAS = {
 
 // A primeira tela da lista é a tela inicial do perfil.
 const MENUS = {
-  gerente: ['painel', 'avanco', 'programacao', 'medicao', 'diario', 'notas', 'estoque', 'suprimentos', 'financeiro', 'orcamento', 'solicitacoes', 'estrutura', 'usuarios', 'perfil'],
-  planejador: ['painel', 'avanco', 'programacao', 'medicao', 'diario', 'notas', 'estoque', 'suprimentos', 'financeiro', 'solicitacoes', 'perfil'],
-  assistente: ['avanco', 'diario', 'programacao', 'estoque', 'suprimentos', 'perfil'],
+  gerente: ['painel', 'avanco', 'programacao', 'planejamento', 'medicao', 'diario', 'qualidade', 'notas', 'estoque', 'suprimentos', 'financeiro', 'orcamento', 'solicitacoes', 'estrutura', 'usuarios', 'perfil'],
+  planejador: ['painel', 'avanco', 'programacao', 'planejamento', 'medicao', 'diario', 'qualidade', 'notas', 'estoque', 'suprimentos', 'financeiro', 'solicitacoes', 'perfil'],
+  assistente: ['avanco', 'diario', 'programacao', 'estoque', 'qualidade', 'suprimentos', 'perfil'],
   administrativo: ['notas', 'estoque', 'suprimentos', 'financeiro', 'perfil'],
   almoxarife: ['notas', 'estoque', 'suprimentos', 'perfil'],
   mestre: ['diario', 'solicitacoes', 'avanco', 'suprimentos', 'perfil'],
@@ -78,6 +80,9 @@ export const pode = {
   publicarFoto: em('gerente', 'planejador'),
   programarSemana: em('gerente', 'planejador'),
   criarRestricao: em('gerente', 'planejador', 'assistente'),
+  // Planejamento (EAP, cronograma e Kanban): só gerente e planejador por enquanto.
+  planejarLongo: em('gerente', 'planejador'),
+  operarCurto: em('gerente', 'planejador'),
   removerRestricao: em('gerente', 'planejador'),
   prepararMedicao: em('gerente', 'planejador'),
   aprovarMedicao: em('gerente'),
@@ -101,6 +106,10 @@ export const pode = {
   apagarSuprimento: em('gerente'),
   registrarPedido: em('gerente', 'planejador', 'administrativo'),
   registrarChegada: em('gerente', 'planejador', 'almoxarife'),
+  // Qualidade: quem está na obra vistoria e lança; só gerente e planejador fecham não conformidade e editam modelos.
+  verQualidade: em('gerente', 'planejador', 'assistente'),
+  lancarQualidade: em('gerente', 'planejador', 'assistente'),
+  fecharQualidade: em('gerente', 'planejador'),
   alterarEstrutura: em('gerente'),
   gerenciarUsuarios: em('gerente'),
 }

@@ -64,3 +64,4 @@ Data · o que mudou · o que passou.
 - 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · O almoxarife registra a chegada; data no futuro é recusada.
 - 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Assistente e mestre só leem; diretoria e cliente não têm a tela.
 - 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · O cronograma de uma obra não aparece na outra.
+- 29/11/2026 · Qualidade (validada pelo dono na tela) · Pendências, FVS, Gemba Walk e Relatório imprimível que respeita os filtros.

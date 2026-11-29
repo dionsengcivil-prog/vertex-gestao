@@ -40,7 +40,7 @@ conferir('avanço sem item de contrato vale zero, não um preço inventado',
 
 const pronto = prontoParaMedir(o1.avancos, o1.contratos, o1.itens)
 conferir('pronto para medir: uma linha por empreiteiro, maior valor primeiro',
-  pronto.map((l) => [l.empreiteiro_id, l.total]), [['e2', 39900], ['e1', 31920], ['e3', 25620]])
+  pronto.map((l) => [l.empreiteiro_id, l.total]), [['e2', 39900], ['e1', 31920], ['e3', 25620], ['e8', 8400]]) // e8: tabica do Drywall conferida (40 + 30 m² × R$ 120)
 conferir('avanço Lançado não entra no pronto para medir',
   pronto.some((l) => l.avancos.some((a) => a.status !== 'Conferido')), false)
 conferir('avanço já incluído em medição não entra de novo',
@@ -101,7 +101,9 @@ conferir('mestre não tem Medição nem Financeiro no menu',
   menuDoPerfil('mestre').filter((t) => ['medicao', 'financeiro', 'estrutura'].includes(t)), [])
 conferir('barra inferior nunca passa de 5 itens (4 + Mais)', barraInferior('gerente').itens.length, 4)
 conferir('perfil com até 5 telas não tem "Mais"', barraInferior('mestre').extras, [])
-conferir('assistente, com 6 telas, leva Suprimentos e Meu perfil para o Mais', barraInferior('assistente').extras, ['suprimentos', 'perfil'])
+conferir('assistente, com 7 telas, leva Qualidade, Suprimentos e Meu perfil para o Mais', barraInferior('assistente').extras, ['qualidade', 'suprimentos', 'perfil'])
+conferir('mestre não vê a Qualidade; gerente, planejador e assistente sim', ['gerente', 'planejador', 'assistente', 'mestre'].filter((r) => menuDoPerfil(r).includes('qualidade')), ['gerente', 'planejador', 'assistente'])
+conferir('só gerente e planejador fecham não conformidade', ['gerente', 'planejador', 'assistente'].filter(pode.fecharQualidade), ['gerente', 'planejador'])
 conferir('só o gerente aprova medição', ['gerente', 'planejador', 'assistente', 'mestre'].filter(pode.aprovarMedicao), ['gerente'])
 conferir('mestre e assistente não veem valor', ['mestre', 'assistente', 'almoxarife', 'cliente'].filter(pode.verValores), [])
 conferir('assistente lança avanço mas não confere', [pode.lancarAvanco('assistente'), pode.conferirAvanco('assistente')], [true, false])

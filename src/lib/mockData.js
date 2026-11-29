@@ -9,8 +9,11 @@
 // ============================================================
 import { somarDias } from './datas.js'
 
-// Vire para false na etapa do Supabase.
-export const USAR_MOCK = true
+// A chave por módulo: false = o módulo lê e grava no banco (quando há .env.local).
+// Obras e Suprimentos foram os primeiros; os outros continuam nestes dados de exemplo.
+export const USAR_MOCK_SUPRIMENTOS = false
+// Planejamento (EAP, restrições e calendário) mora no banco quando há .env.local.
+export const USAR_MOCK_PLANEJAMENTO = false
 
 // "Hoje" dos dados de exemplo. Com o banco, passa a ser a data real.
 export const HOJE_MOCK = '2026-11-13'
@@ -126,6 +129,9 @@ export const mockPavimentos = [
 
 export const mockServicos = [
   { id: 's1', obra_id: 'o1', nome: 'Forma', unidade: 'm²' },
+  { id: 's9', obra_id: 'o1', nome: 'Placas de gesso', unidade: 'm²' },
+  { id: 's10', obra_id: 'o1', nome: 'Juntas', unidade: 'm²' },
+  { id: 's11', obra_id: 'o1', nome: 'Tabica', unidade: 'm' },
   { id: 's2', obra_id: 'o1', nome: 'Armação', unidade: 'kg' },
   { id: 's3', obra_id: 'o1', nome: 'Concretagem', unidade: 'm³' },
   { id: 's4', obra_id: 'o1', nome: 'Alvenaria', unidade: 'm²' },
@@ -141,14 +147,24 @@ export const mockEmpreiteiros = [
   { id: 'e3', obra_id: 'o1', nome: 'Alvenaria Gama', cnpj: null },
   { id: 'e4', obra_id: 'o1', nome: 'Acabamentos Delta', cnpj: null },
   { id: 'e5', obra_id: 'o2', nome: 'Alvenaria Sigma', cnpj: null },
+  { id: 'e7', obra_id: 'o1', nome: 'Gesso Épsilon', cnpj: null },
+  { id: 'e8', obra_id: 'o1', nome: 'Drywall Zeta', cnpj: null },
+  { id: 'e9', obra_id: 'o1', nome: 'Pintura Eta', cnpj: null },
+  { id: 'e10', obra_id: 'o1', nome: 'Impermeabilização Teta', cnpj: null },
+  { id: 'e11', obra_id: 'o1', nome: 'Limpeza Iota', cnpj: null },
   { id: 'e6', obra_id: 'o2', nome: 'Lajes Ômega', cnpj: null },
 ]
 
 export const mockContratos = [
-  { id: 'c1', obra_id: 'o1', empreiteiro_id: 'e1', numero: 'CT-001', data_inicio: '2025-04-01', status: 'Ativo' },
-  { id: 'c2', obra_id: 'o1', empreiteiro_id: 'e2', numero: 'CT-002', data_inicio: '2025-04-01', status: 'Ativo' },
-  { id: 'c3', obra_id: 'o1', empreiteiro_id: 'e3', numero: 'CT-003', data_inicio: '2026-06-15', status: 'Ativo' },
-  { id: 'c4', obra_id: 'o2', empreiteiro_id: 'e5', numero: 'CT-101', data_inicio: '2026-09-15', status: 'Ativo' },
+  { id: 'c1', obra_id: 'o1', empreiteiro_id: 'e1', numero: 'CT-001', descricao: 'Estrutura de concreto', tipo: 'Escopo', valor_global: null, data_inicio: '2025-04-01', status: 'Aprovado / Ativo' },
+  { id: 'c2', obra_id: 'o1', empreiteiro_id: 'e2', numero: 'CT-002', descricao: 'Formas e escoramento', tipo: 'Escopo', valor_global: null, data_inicio: '2025-04-01', status: 'Aprovado / Ativo' },
+  { id: 'c3', obra_id: 'o1', empreiteiro_id: 'e3', numero: 'CT-003', descricao: 'Alvenaria de vedação', tipo: 'Escopo', valor_global: null, data_inicio: '2026-06-15', status: 'Aprovado / Ativo' },
+  { id: 'c4', obra_id: 'o2', empreiteiro_id: 'e5', numero: 'CT-101', descricao: 'Alvenaria estrutural', tipo: 'Escopo', valor_global: null, data_inicio: '2026-09-15', status: 'Aprovado / Ativo' },
+  { id: 'c5', obra_id: 'o1', empreiteiro_id: 'e7', numero: 'CT-005', descricao: 'Gesso liso e forro', tipo: 'Global', valor_global: 30000, data_inicio: '2026-08-01', status: 'Aprovado / Ativo' },
+  { id: 'c6', obra_id: 'o1', empreiteiro_id: 'e8', numero: 'CT-006', descricao: 'Drywall: placas, juntas e tabica', tipo: 'Escopo', valor_global: null, data_inicio: '2026-09-01', status: 'Aprovado / Ativo' },
+  { id: 'c7', obra_id: 'o1', empreiteiro_id: 'e9', numero: 'CT-007', descricao: 'Pintura interna', tipo: null, valor_global: null, data_inicio: '2026-11-13', status: 'Em Elaboração' },
+  { id: 'c8', obra_id: 'o1', empreiteiro_id: 'e10', numero: 'CT-008', descricao: 'Impermeabilização dos banheiros', tipo: null, valor_global: null, data_inicio: '2026-11-13', status: 'Enviado p/ Aprovação' },
+  { id: 'c9', obra_id: 'o1', empreiteiro_id: 'e11', numero: 'CT-009', descricao: 'Limpeza da obra e entrega', tipo: 'Global', valor_global: 5000, data_inicio: '2026-10-01', status: 'Concluído' },
 ]
 
 export const mockContratoItens = [
@@ -159,6 +175,9 @@ export const mockContratoItens = [
   { id: 'i5', obra_id: 'o1', contrato_id: 'c2', servico_id: 's1', torre_id: 't2', preco_unitario: 38, quantidade_contratada: 26000 },
   { id: 'i6', obra_id: 'o1', contrato_id: 'c3', servico_id: 's4', torre_id: 't1', preco_unitario: 42, quantidade_contratada: 31000 },
   { id: 'i7', obra_id: 'o2', contrato_id: 'c4', servico_id: 's7', torre_id: 'ba', preco_unitario: 36, quantidade_contratada: 9500 },
+  { id: 'i8', obra_id: 'o1', contrato_id: 'c6', servico_id: 's9', torre_id: 't1', unidade: 'm2', preco_unitario: 80, quantidade_contratada: 200 },
+  { id: 'i9', obra_id: 'o1', contrato_id: 'c6', servico_id: 's10', torre_id: 't1', unidade: 'm2', preco_unitario: 40, quantidade_contratada: 200 },
+  { id: 'i10', obra_id: 'o1', contrato_id: 'c6', servico_id: 's11', torre_id: 't1', unidade: 'm', preco_unitario: 120, quantidade_contratada: 50 },
 ]
 
 export const mockMedicoes = [
@@ -170,6 +189,13 @@ export const mockMedicoes = [
   { id: 'md6', obra_id: 'o1', contrato_id: 'c3', numero: 2, periodo_inicio: '2026-09-01', periodo_fim: '2026-10-19', status: 'Aprovada', desconto: 0, valor_total: 268900, observacao: 'Acumulado das medições 1 e 2.', motivo_devolucao: null, preparado_por_id: 'p2', aprovado_por_id: 'p1', aprovado_em: '2026-10-21T10:00:00Z' },
   { id: 'md7', obra_id: 'o1', contrato_id: 'c3', numero: 3, periodo_inicio: '2026-10-20', periodo_fim: '2026-10-31', status: 'Devolvida', desconto: 0, valor_total: null, observacao: null, motivo_devolucao: 'Quantidade do 5º pavimento não confere.', preparado_por_id: 'p2', aprovado_por_id: null, aprovado_em: null },
   { id: 'md8', obra_id: 'o2', contrato_id: 'c4', numero: 2, periodo_inicio: '2026-10-15', periodo_fim: '2026-11-05', status: 'Aprovada', desconto: 0, valor_total: 54000, observacao: 'Acumulado das medições 1 e 2.', motivo_devolucao: null, preparado_por_id: 'p2', aprovado_por_id: 'p1', aprovado_em: '2026-11-06T09:00:00Z' },
+  // Drywall (contrato por escopo): 1º boletim aprovado (R$ 12.000); 2º em aprovação (R$ 2.400).
+  { id: 'md90', obra_id: 'o1', contrato_id: 'c6', numero: 1, periodo_inicio: '2026-10-01', periodo_fim: '2026-10-31', status: 'Aprovada', desconto: 0, valor_total: 12000, valor_periodo: null, observacao: 'Placas e juntas do 1º ciclo.', motivo_devolucao: null, preparado_por_id: 'p2', aprovado_por_id: 'p1', aprovado_em: '2026-11-02T10:00:00Z' },
+  { id: 'md91', obra_id: 'o1', contrato_id: 'c6', numero: 2, periodo_inicio: '2026-11-01', periodo_fim: '2026-11-13', status: 'Aguardando aprovação', desconto: 0, valor_total: null, valor_periodo: null, observacao: null, motivo_devolucao: null, preparado_por_id: 'p2', aprovado_por_id: null, aprovado_em: null },
+  // Gesso (contrato global): 1º boletim aprovado em R$ 10.000 (33% do valor de R$ 30.000).
+  // Limpeza (contrato global concluído): boletim único, 100% medido.
+  { id: 'md93', obra_id: 'o1', contrato_id: 'c9', numero: 1, periodo_inicio: '2026-10-01', periodo_fim: '2026-10-31', status: 'Aprovada', desconto: 0, valor_total: 5000, valor_periodo: 5000, observacao: 'Limpeza e entrega, medição final.', motivo_devolucao: null, preparado_por_id: 'p2', aprovado_por_id: 'p1', aprovado_em: '2026-11-02T15:00:00Z' },
+  { id: 'md92', obra_id: 'o1', contrato_id: 'c5', numero: 1, periodo_inicio: '2026-11-01', periodo_fim: '2026-11-13', status: 'Aprovada', desconto: 0, valor_total: 10000, valor_periodo: 10000, observacao: 'Primeiro pagamento do gesso.', motivo_devolucao: null, preparado_por_id: 'p2', aprovado_por_id: 'p1', aprovado_em: '2026-11-12T09:00:00Z' },
 ]
 
 const avanco = (id, obra_id, torre_id, ordem, servico_id, empreiteiro_id, quantidade, data, status, medicao_id = null) => ({
@@ -182,6 +208,12 @@ export const mockAvancos = [
   avanco('a2', 'o1', 't1', 14, 's1', 'e2', 1050, '2026-11-11', 'Conferido'),
   avanco('a3', 'o1', 't1', 14, 's2', 'e1', 15200, '2026-11-11', 'Conferido'),
   avanco('a4', 'o1', 't2', 12, 's1', 'e2', 480, '2026-11-12', 'Lançado'),
+  // Drywall (CT-006): 100 placas e 100 juntas já medidas; 20 m² de tabica em aprovação; 40 e 30 m² conferidos para testar o limite de 100%.
+  avanco('a90', 'o1', 't1', 2, 's9', 'e8', 100, '2026-10-20', 'Medido', 'md90'),
+  avanco('a91', 'o1', 't1', 2, 's10', 'e8', 100, '2026-10-20', 'Medido', 'md90'),
+  avanco('a92', 'o1', 't1', 2, 's11', 'e8', 20, '2026-11-11', 'Conferido', 'md91'),
+  avanco('a93', 'o1', 't1', 2, 's11', 'e8', 40, '2026-11-12', 'Conferido'),
+  avanco('a94', 'o1', 't1', 2, 's11', 'e8', 30, '2026-11-12', 'Conferido'),
   avanco('a5', 'o1', 't1', 6, 's4', 'e3', 610, '2026-11-12', 'Conferido'),
   avanco('a6', 'o1', 't2', 11, 's3', 'e1', 198, '2026-11-13', 'Lançado'),
   avanco('a7', 'o1', 't2', 11, 's1', 'e2', 1050, '2026-11-06', 'Conferido', 'md5'),
@@ -283,6 +315,8 @@ export const mockFornecedores = [
   { id: 'fo3', obra_id: 'o1', nome: 'Blocos Leste', cnpj: null },
   { id: 'fo4', obra_id: 'o1', nome: 'Argamassas Oeste', cnpj: null },
   { id: 'fo5', obra_id: 'o2', nome: 'Blocos Centro', cnpj: null },
+  { id: 'fo6', obra_id: 'o1', nome: 'Materiais Elétricos Norte', cnpj: null },
+  { id: 'fo7', obra_id: 'o1', nome: 'Hidráulica Sul', cnpj: null },
 ]
 
 export const mockInsumos = [
@@ -291,6 +325,14 @@ export const mockInsumos = [
   { id: 'in3', obra_id: 'o1', nome: 'Bloco de concreto 14', unidade: 'un' },
   { id: 'in4', obra_id: 'o1', nome: 'Argamassa estabilizada', unidade: 'm³' },
   { id: 'in5', obra_id: 'o2', nome: 'Bloco estrutural 14', unidade: 'un' },
+  // Catálogo de acabamento e instalações da RM-01: entram no cronograma de suprimentos antes de ter estoque.
+  { id: 'in6', obra_id: 'o1', nome: 'Porcelanato 60x60 acetinado', unidade: 'm²' },
+  { id: 'in7', obra_id: 'o1', nome: 'Argamassa colante AC-III', unidade: 'saco' },
+  { id: 'in8', obra_id: 'o1', nome: 'Tinta acrílica fosca branca 18 L', unidade: 'lata' },
+  { id: 'in9', obra_id: 'o1', nome: 'Fio flexível 2,5 mm² (rolo 100 m)', unidade: 'rolo' },
+  { id: 'in10', obra_id: 'o1', nome: 'Tubo PVC esgoto 100 mm (barra 6 m)', unidade: 'barra' },
+  { id: 'in11', obra_id: 'o1', nome: 'Tubo PVC soldável 25 mm (barra 6 m)', unidade: 'barra' },
+  { id: 'in12', obra_id: 'o1', nome: 'Rejunte flexível cinza', unidade: 'kg' },
 ]
 
 const nota = (id, obra_id, fase_id, fornecedor_id, numero, data_emissao, valor_total, status, extra = {}) => ({
@@ -351,10 +393,11 @@ export const mockMovimentosEstoque = [
   mov('me5', 'in2', 'Transferência', 50, '2026-11-13', 'f2', { fase_origem_id: 'f1' }),
 ]
 
-// Cronograma de suprimentos. Hoje = 13/11. Na o1 há um de cada situação: a
-// pedir atrasado (su1), em atenção (su2), em dia (su3, su4); pedido atrasado
-// por passar da prometida (su5) e por prometer depois da necessidade (su7);
-// entregue no prazo (su8) e com atraso (su9). A o2 tem só duas linhas.
+// Cronograma de suprimentos. Hoje = 13/11. Na o1 (10 linhas) há um de cada
+// situação: a pedir atrasado (su1, aço da laje: crítico), em atenção (su2), em
+// dia (su3, su4, su12); pedido atrasado por passar da prometida (su5) e por
+// prometer depois da necessidade (su7, crítico); pedido em dia (su6); entregue
+// no prazo (su8) e com atraso (su9). A o2 tem só duas linhas.
 const sup = (id, obra_id, tipo, fase_id, torre_id, data_necessidade, prazo_entrega_dias, criado_em, extra = {}) => ({
   id, obra_id, tipo, insumo_id: null, quantidade: null, descricao: null, fase_id, torre_id, pavimento_id: null,
   data_necessidade, prazo_entrega_dias, fornecedor_id: null, data_pedido: null, data_prometida: null, data_chegada: null,
@@ -365,13 +408,224 @@ const pedido = (fornecedor_id, data_pedido, data_prometida) => ({ fornecedor_id,
 export const mockSuprimentos = [
   sup('su1', 'o1', 'Insumo por torre', 'f1', 't1', '2026-11-20', 10, '2026-11-02', { insumo_id: 'in1', quantidade: 12000, pavimento_id: 't1-p16' }),
   sup('su2', 'o1', 'Insumo por torre', 'f1', 't2', '2026-11-30', 13, '2026-11-06', { insumo_id: 'in2', quantidade: 400 }),
-  sup('su3', 'o1', 'Insumo por torre', 'f2', 't3', '2026-12-20', 10, '2026-11-05', { insumo_id: 'in3', quantidade: 6000 }),
+  sup('su3', 'o1', 'Insumo por torre', 'f1', 't1', '2026-12-20', 10, '2026-11-05', { insumo_id: 'in6', quantidade: 1850, pavimento_id: 't1-p2', observacao: 'Pisos do 1º ao 4º pavimento.' }),
   sup('su4', 'o1', 'Pacote de compra', 'f1', null, '2027-03-01', 90, '2026-10-20', { descricao: 'Esquadrias de alumínio · Fase 1', observacao: 'Fabricação sob medida.' }),
   sup('su5', 'o1', 'Insumo por torre', 'f1', 't1', '2026-11-18', 5, '2026-11-03', { insumo_id: 'in4', quantidade: 30, ...pedido('fo4', '2026-11-06', '2026-11-12') }),
-  sup('su6', 'o1', 'Insumo por torre', 'f1', 't2', '2026-11-25', 10, '2026-11-04', { insumo_id: 'in1', quantidade: 8000, ...pedido('fo1', '2026-11-10', '2026-11-22') }),
+  sup('su6', 'o1', 'Insumo por torre', 'f1', 't1', '2026-11-25', 10, '2026-11-04', { insumo_id: 'in9', quantidade: 120, ...pedido('fo6', '2026-11-10', '2026-11-22'), observacao: 'Enfiação do 1º ao 6º pavimento.' }),
   sup('su7', 'o1', 'Insumo por torre', 'f1', 't1', '2026-11-16', 5, '2026-11-04', { insumo_id: 'in2', quantidade: 200, ...pedido('fo2', '2026-11-09', '2026-11-18') }),
   sup('su8', 'o1', 'Insumo por torre', 'f1', 't2', '2026-11-10', 7, '2026-10-25', { insumo_id: 'in3', quantidade: 4000, ...pedido('fo3', '2026-11-01', '2026-11-08'), data_chegada: '2026-11-07', chegada_por_id: 'p5' }),
-  sup('su9', 'o1', 'Insumo por torre', 'f1', 't1', '2026-11-05', 5, '2026-10-22', { insumo_id: 'in2', quantidade: 300, ...pedido('fo2', '2026-10-28', '2026-11-04'), data_chegada: '2026-11-07', chegada_por_id: 'p5', observacao_chegada: 'Chegou com 2 dias de atraso.' }),
+  sup('su9', 'o1', 'Insumo por torre', 'f1', 't1', '2026-11-05', 5, '2026-10-22', { insumo_id: 'in10', quantidade: 180, ...pedido('fo7', '2026-10-28', '2026-11-04'), data_chegada: '2026-11-07', chegada_por_id: 'p5', observacao_chegada: 'Chegou com 2 dias de atraso; prumadas do 1º ao 8º.' }),
+  sup('su12', 'o1', 'Insumo por torre', 'f1', 't1', '2027-01-20', 7, '2026-11-12', { insumo_id: 'in8', quantidade: 90, observacao: 'Pintura interna do 1º ao 4º pavimento.' }),
   sup('su10', 'o2', 'Insumo por torre', 'f3', 'ba', '2026-11-24', 10, '2026-11-08', { insumo_id: 'in5', quantidade: 3000, criado_por_id: 'p1' }),
   sup('su11', 'o2', 'Insumo por torre', 'f3', 'bb', '2026-11-20', 7, '2026-11-01', { insumo_id: 'in5', quantidade: 2000, criado_por_id: 'p1', ...pedido('fo5', '2026-11-08', '2026-11-17'), pedido_por_id: 'p1' }),
+]
+
+// Planejamento (Last Planner). Hoje = 13/11, semana atual = 09/11 a 15/11.
+// Cada atividade é uma linha só: a EAP, o cronograma, o Kanban e o PPC leem a
+// mesma lista. `kanban` e `causa` valem para a atividade; `subtarefas` é o checklist.
+const pa = (id, obra_id, pai_id, ordem, titulo, inicio, fim, progresso, extra = {}) => ({
+  id, obra_id, pai_id, ordem, titulo, inicio, fim, progresso, arquivada: false, kanban: 'A Fazer', causa: null, subtarefas: [], ...extra,
+})
+const feita = (id, titulo) => ({ id, titulo, feita: true })
+const aberta = (id, titulo) => ({ id, titulo, feita: false })
+
+export const mockPlanejamentoAtividades = [
+  pa('pa1', 'o1', null, 1, 'Demolição', '2026-10-19', '2026-11-06', 100),
+  pa('pa2', 'o1', 'pa1', 1, 'Retirada de forro', '2026-10-19', '2026-10-23', 100, { kanban: 'Concluído' }),
+  pa('pa3', 'o1', 'pa1', 2, 'Demolição de alvenaria', '2026-10-26', '2026-11-06', 80, {
+    kanban: 'Em Andamento', subtarefas: [feita('st1', 'Isolar o bloco 2'), aberta('st2', 'Retirar entulho do 3º andar')],
+  }),
+  pa('pa4', 'o1', null, 2, 'Hidráulica', '2026-11-02', '2026-12-04', 60),
+  pa('pa5', 'o1', 'pa4', 1, 'Prumadas', '2026-11-02', '2026-11-13', 100, { kanban: 'Concluído' }),
+  pa('pa6', 'o1', 'pa4', 2, 'Ramais e pontos', '2026-11-09', '2026-11-20', 40, {
+    kanban: 'Em Andamento', subtarefas: [feita('st3', 'Ramais do bloco 1'), aberta('st4', 'Pontos do 5º ao 8º andar')],
+  }),
+  pa('pa8', 'o1', null, 3, 'Elétrica', '2026-11-09', '2026-12-11', 30),
+  pa('pa9', 'o1', 'pa8', 1, 'Eletrodutos', '2026-11-09', '2026-11-18', 50, { kanban: 'A Fazer', causa: 'Material' }),
+  pa('pa10', 'o1', 'pa8', 2, 'Fiação e quadros', '2026-11-16', '2026-11-30', 0),
+  pa('pa11', 'o1', null, 4, 'Reboco', '2026-11-23', '2026-12-18', 0),
+  pa('pa12', 'o1', null, 5, 'Acabamento', '2026-12-07', '2027-01-15', 0),
+  pa('pa13', 'o1', 'pa12', 1, 'Pintura interna', '2026-12-07', '2026-12-31', 0),
+  pa('pb1', 'o2', null, 1, 'Canteiro e locação', '2026-09-01', '2026-09-12', 100, { kanban: 'Concluído' }),
+  pa('pb2', 'o2', null, 2, 'Fundação', '2026-09-14', '2026-10-30', 70),
+  pa('pb3', 'o2', 'pb2', 1, 'Estacas', '2026-09-14', '2026-10-02', 100, { kanban: 'Concluído' }),
+  pa('pb4', 'o2', 'pb2', 2, 'Blocos e vigas', '2026-10-05', '2026-10-30', 40, { kanban: 'Em Andamento' }),
+  pa('pb5', 'o2', null, 3, 'Estrutura', '2026-11-02', '2026-12-18', 0),
+]
+
+// Restrições: o que está travando cada atividade, em que semana, e quem destrava.
+const rs = (id, obra_id, atividade_id, tipo, descricao, semana_inicio, prazo, responsavel_id, resolvida = false) => ({
+  id, obra_id, atividade_id, tipo, descricao, semana_inicio, prazo, responsavel_id, resolvida,
+})
+
+export const mockPlanejamentoRestricoes = [
+  rs('rs1', 'o1', 'pa3', 'Método', 'Definir a sequência da demolição do 3º andar', '2026-11-02', '2026-11-06', 'p2', true),
+  rs('rs2', 'o1', 'pa6', 'Material', 'Tubos de 25 mm em falta na obra', '2026-11-09', '2026-11-16', 'p3'),
+  rs('rs3', 'o1', 'pa9', 'Projeto', 'Projeto elétrico da Torre 2 com revisão pendente', '2026-11-09', '2026-11-20', 'p2'),
+  rs('rs4', 'o1', 'pa10', 'Mão de obra', 'Falta eletricista na frente da Torre 1', '2026-11-16', '2026-11-24', 'p3', true),
+  rs('rs5', 'o1', 'pa12', 'Logística', 'Acesso do caminhão de pintura bloqueado', '2026-11-16', '2026-11-17', 'p5', true),
+  rs('rs8', 'o2', 'pb4', 'Método', 'Ordem de concretagem dos blocos', '2026-11-09', '2026-11-13', 'p2'),
+]
+
+// Calendário de cada obra: sábado trabalhado e feriados (dias que não contam).
+export const mockPlanejamentoCalendario = [
+  { obra_id: 'o1', sabado: false, feriados: ['2026-11-20', '2026-12-25', '2027-01-01'] },
+  { obra_id: 'o2', sabado: true, feriados: ['2026-12-25'] },
+]
+
+// Qualidade. Hoje = 13/11/2026. As fotos de exemplo são quadros gerados aqui (não há imagem
+// de verdade nos dados); a foto tirada na câmera aparece na hora e some ao recarregar.
+const fotoDeExemplo = (fundo, legenda) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="${fundo}"/>` +
+  `<text x="200" y="150" font-family="Arial" font-size="22" fill="#ffffff" text-anchor="middle">${legenda}</text>` +
+  `<text x="200" y="182" font-family="Arial" font-size="14" fill="#ffffff" text-anchor="middle" opacity="0.8">foto de exemplo</text></svg>`)
+
+const pend = (id, obra_id, numero_registro, descricao, local, empreiteiro_id, responsavel_id, prazo, data_vistoria, vistoriado_por_id, status, extra = {}) => ({
+  id, obra_id, numero_registro, descricao, local, pavimento: null, empreiteiro_id, responsavel_id, prazo, data_vistoria, vistoriado_por_id,
+  status, foto: null, foto_evidencia: null, data_resolucao: null, observacoes: '', ...extra,
+})
+
+export const mockPendencias = [
+  pend('pd1', 'o1', 1, 'Fissura diagonal na parede do hall do 5º pavimento, perto da porta do elevador.', 'Torre 1 · Hall', 'e3', 'p3', '2026-11-10', '2026-11-04', 'p2', 'Pendente', {
+    pavimento: '5º', foto: fotoDeExemplo('#6B7A99', 'Fissura no hall'), observacoes: '[04/11/2026 09:12] Registrada na vistoria de recebimento da alvenaria.',
+  }),
+  pend('pd2', 'o1', 2, 'Rejunte irregular e com falhas no banheiro do apartamento modelo.', 'Torre 2 · Apto modelo', 'e4', 'p2', '2026-11-20', '2026-11-06', 'p3', 'Em andamento', {
+    pavimento: '1º', foto: fotoDeExemplo('#8A6D4B', 'Rejunte com falhas'),
+    observacoes: '[12/11/2026 16:40] Equipe refazendo o rejunte do piso; falta o box.\n[06/11/2026 10:05] Registrada na vistoria do apartamento modelo.',
+  }),
+  pend('pd3', 'o1', 3, 'Tubulação elétrica sem proteção sobre a laje do 3º pavimento.', 'Torre 1 · Laje', 'e1', 'p2', '2026-11-13', '2026-11-11', 'p3', 'Pendente', {
+    pavimento: '3º', foto: fotoDeExemplo('#5B6F66', 'Tubulação exposta'),
+  }),
+  pend('pd4', 'o1', 4, 'Fôrma com folga na borda da laje antes da concretagem.', 'Torre 2 · Laje', 'e1', 'p3', '2026-11-18', '2026-11-12', 'p2', 'Pendente', {
+    pavimento: '12º', foto: fotoDeExemplo('#7A5C5C', 'Folga na fôrma'),
+  }),
+  pend('pd5', 'o1', 5, 'Guarda-corpo sem rodapé no 8º pavimento.', 'Torre 1 · Periferia', 'e3', 'p1', '2026-11-09', '2026-11-05', 'p1', 'Resolvido', {
+    pavimento: '8º', foto: fotoDeExemplo('#6B7A99', 'Sem rodapé'), foto_evidencia: fotoDeExemplo('#2E9E6B', 'Rodapé instalado'), data_resolucao: '2026-11-11',
+    observacoes: '[11/11/2026 11:20] Rodapé instalado e conferido.\n[05/11/2026 08:30] Registrada na ronda de segurança.',
+  }),
+  pend('pd6', 'o1', 6, 'Falta de tela de proteção no shaft do 6º pavimento.', 'Torre 2 · Shaft', 'e4', 'p3', '2026-11-25', '2026-11-12', 'p3', 'Pendente', {
+    pavimento: '6º', foto: fotoDeExemplo('#4F6B7A', 'Shaft sem tela'),
+  }),
+  pend('pd7', 'o2', 1, 'Umidade na parede do Bloco A, no 2º pavimento.', 'Bloco A · Parede externa', 'e5', 'p2', '2026-11-30', '2026-11-12', 'p1', 'Pendente', {
+    pavimento: '2º', foto: fotoDeExemplo('#5B7A8A', 'Umidade na parede'),
+  }),
+  pend('pd8', 'o2', 2, 'Prumo irregular num pilar do Bloco B.', 'Bloco B · Pilar P4', 'e6', 'p2', '2026-11-16', '2026-11-10', 'p1', 'Em andamento', {
+    observacoes: '[12/11/2026 15:10] Topografia vai conferir o prumo na segunda.\n[10/11/2026 09:00] Registrada na vistoria da fôrma.',
+  }),
+]
+
+// FVS (Ficha de Verificação de Serviço). Modelos, vistorias (cada uma guarda uma cópia dos
+// grupos do modelo, para mudar o modelo depois não mexer em vistoria antiga) e não conformidades.
+const modeloFvs = (id, obra_id, codigo, nome, categoria, versao, grupos) => ({
+  id, obra_id, codigo, nome, categoria, versao,
+  grupos: grupos.map(([nomeDoGrupo, titulos], gi) => ({
+    nome: nomeDoGrupo,
+    itens: titulos.map((titulo, ii) => ({ id: `${id}-${gi + 1}-${ii + 1}`, titulo })),
+  })),
+})
+
+const GRUPOS_IMPERMEABILIZACAO = [
+  ['Pré-execução', ['Substrato limpo, seco e regularizado', 'Ralos e tubulações fixados e vedados', 'Meia-cana e arredondamento dos cantos executados']],
+  ['Execução', ['Primer aplicado em toda a superfície', 'Número de demãos conforme o projeto', 'Reforço em ralos, cantos e rodapés', 'Subida na parede na altura mínima exigida']],
+  ['Proteção e acabamento', ['Teste de estanqueidade de 24 h sem vazamento', 'Proteção mecânica aplicada', 'Limpeza e registro fotográfico']],
+]
+const GRUPOS_CERAMICA = [
+  ['Preparação', ['Base nivelada e curada', 'Argamassa colante conforme a especificação', 'Paginação e juntas definidas']],
+  ['Assentamento', ['Peças sem trincas ou lascas', 'Planeza e alinhamento', 'Juntas uniformes e preenchidas', 'Caimento para o ralo conforme o projeto']],
+]
+
+export const mockFvsModelos = [
+  modeloFvs('fm1', 'o1', 'FVS-01', 'Impermeabilização — Áreas Molhadas', 'Impermeabilização', 1, GRUPOS_IMPERMEABILIZACAO),
+  modeloFvs('fm2', 'o1', 'FVS-02', 'Revestimento Cerâmico', 'Acabamento', 2, GRUPOS_CERAMICA),
+  modeloFvs('fm3', 'o2', 'FVS-01', 'Impermeabilização — Áreas Molhadas', 'Impermeabilização', 1, GRUPOS_IMPERMEABILIZACAO),
+]
+
+const vistoriaFvs = (id, obra_id, modelo, ambiente, status, criada_em, criada_por_id, respostas, concluida_em = null) => ({
+  id, obra_id, modelo_id: modelo.id, modelo_codigo: modelo.codigo, modelo_nome: modelo.nome, ambiente,
+  grupos: modelo.grupos.map((g) => ({ nome: g.nome, itens: g.itens.map((i) => ({ ...i })) })),
+  status, criada_em, criada_por_id, concluida_em, respostas,
+})
+
+export const mockFvsVistorias = [
+  // Concluída: 7 OK, 2 NC (reforço em ralos; proteção mecânica) e 1 N.A. → conformidade 78%.
+  vistoriaFvs('fv1', 'o1', mockFvsModelos[0], 'Banheiro Social · Térreo', 'Concluída', '2026-11-05', 'p3', {
+    'fm1-1-1': 'OK', 'fm1-1-2': 'OK', 'fm1-1-3': 'OK', 'fm1-2-1': 'OK', 'fm1-2-2': 'OK', 'fm1-2-3': 'NC', 'fm1-2-4': 'N.A.',
+    'fm1-3-1': 'OK', 'fm1-3-2': 'NC', 'fm1-3-3': 'OK',
+  }, '2026-11-05'),
+  // Em andamento: falta o último item (caimento para o ralo).
+  vistoriaFvs('fv2', 'o1', mockFvsModelos[1], 'Cozinha · Apto modelo', 'Em andamento', '2026-11-12', 'p3', {
+    'fm2-1-1': 'OK', 'fm2-1-2': 'OK', 'fm2-1-3': 'OK', 'fm2-2-1': 'OK', 'fm2-2-2': 'NC', 'fm2-2-3': 'NC',
+  }),
+  vistoriaFvs('fv3', 'o2', mockFvsModelos[2], 'Banheiro · Bloco A', 'Em andamento', '2026-11-12', 'p1', { 'fm3-1-1': 'OK', 'fm3-1-2': 'OK' }),
+]
+
+const passo = (em, hora, por_id, acao, nota = '') => ({ em, hora, por_id, acao, nota })
+
+export const mockFvsNcs = [
+  {
+    id: 'nc1', obra_id: 'o1', codigo: 'NC-001', vistoria_id: 'fv1', item_id: 'fm1-2-3', item_numero: '2.3', titulo: 'Reforço em ralos, cantos e rodapés',
+    ambiente: 'Banheiro Social · Térreo', descricao: 'Sem reforço de manta nos cantos do box e ao redor do ralo.', solucao: 'Refazer o reforço com tela e nova demão.',
+    severidade: 'Alta', responsavel_id: 'p3', fotos: [fotoDeExemplo('#7A5C5C', 'Canto sem reforço')], status: 'Fechada', aberta_em: '2026-11-05', fechada_em: '2026-11-10',
+    timeline: [
+      passo('2026-11-05', '14:18', 'p3', 'Aberta'),
+      passo('2026-11-06', '08:40', 'p2', 'Encaminhada para correção', 'Impermeabilizadora aciona a equipe.'),
+      passo('2026-11-09', '17:05', 'p3', 'Marcada como corrigida'),
+      passo('2026-11-10', '09:30', 'p2', 'Aprovada e fechada'),
+    ],
+  },
+  {
+    id: 'nc2', obra_id: 'o1', codigo: 'NC-002', vistoria_id: 'fv1', item_id: 'fm1-3-2', item_numero: '3.2', titulo: 'Proteção mecânica aplicada',
+    ambiente: 'Banheiro Social · Térreo', descricao: 'Proteção mecânica com trinca e falha na junta junto à porta.', solucao: 'Remover o trecho e refazer a proteção.',
+    severidade: 'Média', responsavel_id: 'p2', fotos: [fotoDeExemplo('#8A6D4B', 'Proteção trincada')], status: 'Corrigida', aberta_em: '2026-11-05', fechada_em: null,
+    timeline: [
+      passo('2026-11-05', '14:20', 'p3', 'Aberta'),
+      passo('2026-11-06', '08:42', 'p2', 'Encaminhada para correção'),
+      passo('2026-11-12', '16:20', 'p3', 'Marcada como corrigida', 'Trecho refeito, aguardando a conferência.'),
+    ],
+  },
+  {
+    id: 'nc3', obra_id: 'o1', codigo: 'NC-003', vistoria_id: 'fv2', item_id: 'fm2-2-3', item_numero: '2.3', titulo: 'Juntas uniformes e preenchidas',
+    ambiente: 'Cozinha · Apto modelo', descricao: 'Juntas com largura variando de 2 a 5 mm e falhas de rejunte.', solucao: 'Refazer o rejunte e nivelar a largura das juntas.',
+    severidade: 'Baixa', responsavel_id: 'p3', fotos: [], status: 'Encaminhada', aberta_em: '2026-11-12', fechada_em: null,
+    timeline: [
+      passo('2026-11-12', '15:02', 'p3', 'Aberta'),
+      passo('2026-11-12', '15:40', 'p2', 'Encaminhada para correção'),
+    ],
+  },
+  {
+    id: 'nc4', obra_id: 'o1', codigo: 'NC-004', vistoria_id: 'fv2', item_id: 'fm2-2-2', item_numero: '2.2', titulo: 'Planeza e alinhamento',
+    ambiente: 'Cozinha · Apto modelo', descricao: 'Peças desalinhadas na parede da pia, com desnível visível.', solucao: 'Remover e reassentar as peças desalinhadas.',
+    severidade: 'Média', responsavel_id: 'p2', fotos: [fotoDeExemplo('#4F6B7A', 'Peças desalinhadas')], status: 'Aberta', aberta_em: '2026-11-12', fechada_em: null,
+    timeline: [passo('2026-11-12', '15:01', 'p3', 'Aberta')],
+  },
+]
+
+// Gemba Walk: observações de desperdício feitas caminhando pela obra. Um registro pode ter mais de um tipo.
+const gemba = (id, obra_id, local, descricao, causa_raiz, acao, desperdicios, responsavel_id, prazo, status, foto = null) => ({
+  id, obra_id, local, descricao, causa_raiz, acao, desperdicios, responsavel_id, prazo, status, foto,
+})
+
+export const mockGembaObservacoes = [
+  gemba('gb1', 'o1', 'Almoxarifado · Torre 1', 'Operários caminham 120 m até o almoxarifado para buscar cada ferramenta.',
+    'Almoxarifado longe da frente de serviço.', 'Criar um ponto de apoio de ferramentas no 4º pavimento.', ['Movimentação', 'Espera'], 'p3', '2026-11-20', 'Pendente',
+    fotoDeExemplo('#5B6F66', 'Ferramentas longe')),
+  gemba('gb2', 'o1', 'Armação · Torre 2', 'Pilares refeitos porque as esperas ficaram fora de posição.',
+    'O gabarito só foi conferido depois da armação.', 'Conferir o gabarito com a topografia antes de armar.', ['Retrabalho'], 'p2', '2026-11-10', 'Em andamento',
+    fotoDeExemplo('#7A5C5C', 'Pilar refeito')),
+  gemba('gb3', 'o1', 'Pátio de materiais', 'Paletes de bloco estocados além do consumo de duas semanas.',
+    'Compra em lote grande para ganhar desconto.', 'Programar entregas semanais com o fornecedor.', ['Estoque', 'Superprodução'], 'p4', null, 'Pendente'),
+  gemba('gb4', 'o1', 'Central de fôrma', 'Carpinteiros esperando o guincho para içar as fôrmas.',
+    'Um único guincho para duas torres.', 'Escalonar os horários de içamento por torre.', ['Espera'], 'p2', '2026-11-06', 'Resolvido',
+    fotoDeExemplo('#6B7A99', 'Espera pelo guincho')),
+  gemba('gb5', 'o1', 'Acesso à Torre 2', 'Concreto levado em carrinho por 80 m, numa rampa irregular.',
+    'Bomba posicionada longe da laje.', 'Reposicionar a bomba de concreto mais perto.', ['Transporte'], 'p3', '2026-11-13', 'Pendente'),
+  gemba('gb6', 'o1', 'Escritório da obra', 'Três assinaturas para liberar uma requisição de material.',
+    'Fluxo de aprovação sem alçada definida.', 'Definir a alçada de aprovação por valor.', ['Processo desnecessário'], 'p1', '2026-11-27', 'Em andamento'),
+  gemba('gb7', 'o1', 'Torre 1 · 9º pavimento', 'Reboco refeito e equipe parada à espera da liberação da fiscalização.',
+    'Liberação do serviço sem checklist prévio.', 'Aplicar a ficha de verificação antes de chamar a fiscalização.', ['Retrabalho', 'Espera'], 'p2', '2026-11-16', 'Pendente',
+    fotoDeExemplo('#8A6D4B', 'Reboco refeito')),
+  gemba('gb8', 'o2', 'Bloco A', 'Blocos movimentados duas vezes até chegar à frente de serviço.',
+    'Descarga longe de onde o bloco é usado.', 'Descarregar direto no andar de consumo.', ['Transporte', 'Movimentação'], 'p2', null, 'Pendente'),
+  gemba('gb9', 'o2', 'Bloco B · Depósito', 'Argamassa ensacada vencendo no depósito.',
+    'Compra acima do ritmo de uso.', 'Controlar a validade e reduzir o lote de compra.', ['Estoque'], 'p2', '2026-11-18', 'Em andamento'),
 ]

@@ -2,6 +2,7 @@
 // camada de dados tiram a decisão. Os textos de status são os do PRD-BACKEND.
 
 import { pode } from './perfis.js'
+import { STATUS_ATIVO } from './medicao.js'
 
 const erro = (texto) => ({ erro: texto })
 
@@ -27,7 +28,7 @@ export function transicaoDoAvanco(avanco, acao) {
 // sem isso o avanço nunca viraria medição.
 export function validarAvanco(avanco, contratos, itens) {
   if (!(avanco.quantidade > 0)) return 'A quantidade precisa ser maior que zero.'
-  const ativos = contratos.filter((c) => c.empreiteiro_id === avanco.empreiteiro_id && c.status === 'Ativo').map((c) => c.id)
+  const ativos = contratos.filter((c) => c.empreiteiro_id === avanco.empreiteiro_id && c.status === STATUS_ATIVO).map((c) => c.id)
   const temItem = itens.some((i) => ativos.includes(i.contrato_id) && i.servico_id === avanco.servico_id && i.torre_id === avanco.torre_id)
   return temItem ? null : 'Este empreiteiro não tem contrato ativo para este serviço nesta torre.'
 }
@@ -78,7 +79,7 @@ export function medicaoEditavel(medicao) {
 export function transicaoDaMedicao(medicao, acao, { avancosIncluidos = 0, motivo = '' } = {}) {
   if (acao === 'enviar') {
     if (!medicaoEditavel(medicao)) return erro('Esta medição não está em preparo.')
-    if (!avancosIncluidos) return erro('Inclua pelo menos um avanço conferido antes de enviar.')
+    if (!avancosIncluidos) return erro('Inclua pelo menos um avanço conferido, ou o valor do boletim, antes de enviar.')
     return { status: 'Aguardando aprovação' }
   }
   if (medicao.status !== 'Aguardando aprovação') return erro('Só medição aguardando aprovação pode ser aprovada ou devolvida.')
