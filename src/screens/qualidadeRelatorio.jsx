@@ -1,4 +1,4 @@
-import { hoje } from '../lib/dados.js'
+import { hoje, horaAgora } from '../lib/dados.js'
 import { useObra } from '../lib/ObraContext.jsx'
 import {
   carimbo, descreverFiltrosDoRelatorio, diasEmAberto, estaVencida, filtrarObservacoes, filtrarPendencias, observacaoVencida,
@@ -7,7 +7,6 @@ import {
 import { dataBR } from '../lib/datas.js'
 import { Tag } from '../components/index.jsx'
 
-const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 // Relatório de Qualidade para imprimir ou salvar em PDF (window.print). Respeita os filtros
 // que estão ligados nas abas Pendências e Gemba; o FVS entra inteiro.

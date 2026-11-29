@@ -2,7 +2,7 @@
 // Roda com `node tests/fvs.mjs` e junto no `npm run check`.
 import * as dados from '../src/lib/dados.js'
 import {
-  diasEmAberto, itensNumerados, podeFinalizarVistoria, progressoDaVistoria, proximoCodigo, resumoDoFvs, transicaoDaNc, validarModeloFvs, validarNc,
+  acoesDaNc, diasEmAberto, itensNumerados, ordenarVistorias, podeFinalizarVistoria, progressoDaVistoria, proximoCodigo, resumoDoFvs, transicaoDaNc, validarModeloFvs, validarNc,
 } from '../src/lib/qualidade.js'
 import { mockFvsModelos, mockFvsNcs, mockFvsVistorias } from '../src/lib/mockData.js'
 
@@ -127,6 +127,23 @@ conferir('editar o modelo sobe a versão', [editado.nome, editado.versao], ['Pin
 conferir('vistoria antiga guarda a cópia do modelo (não muda)',
   (await dados.carregarQualidade()).data.vistorias.find((v) => v.id === comVistoria.id).grupos[0].itens.length, 2)
 conferir('modelo inválido é recusado', (await dados.salvarModeloFvs({ nome: '', categoria: 'Acabamento', grupos: [] })).erro, 'Dê um nome ao modelo.')
+
+// ---------- Botões da NC e ordem das vistorias (regra que saiu das telas) ----------
+const todas = { podeLancar: true, podeFechar: true }
+const rotulos = (nc, quem) => acoesDaNc(nc, quem).map((a) => a.acao)
+conferir('NC aberta: só encaminhar', rotulos({ status: 'Aberta' }, todas), ['encaminhar'])
+conferir('NC encaminhada: só marcar corrigida', rotulos({ status: 'Encaminhada' }, todas), ['corrigir'])
+conferir('NC corrigida: reprovar e aprovar, nesta ordem', rotulos({ status: 'Corrigida' }, todas), ['reprovar', 'aprovar'])
+conferir('quem só lança não aprova nem reprova', rotulos({ status: 'Corrigida' }, { podeLancar: true, podeFechar: false }), [])
+conferir('quem só fecha não encaminha', rotulos({ status: 'Aberta' }, { podeLancar: false, podeFechar: true }), [])
+conferir('NC fechada não tem mais botão', rotulos({ status: 'Fechada' }, todas), [])
+conferir('vistoria em andamento vem antes, e a mais nova em cima',
+  ordenarVistorias([
+    { id: 'a', status: 'Concluída', criada_em: '2026-11-10' },
+    { id: 'b', status: 'Em andamento', criada_em: '2026-11-01' },
+    { id: 'c', status: 'Em andamento', criada_em: '2026-11-12' },
+    { id: 'd', status: 'Concluída', criada_em: '2026-11-11' },
+  ]).map((v) => v.id), ['c', 'b', 'd', 'a'])
 
 console.log(`${ok}/${tot} — qualidade (FVS)`)
 process.exit(ok === tot ? 0 : 1)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { hoje, mudarStatusDaNc } from '../lib/dados.js'
-import { diasEmAberto, tomDaNc, tomDaSeveridade } from '../lib/qualidade.js'
+import { acoesDaNc, diasEmAberto, tomDaNc, tomDaSeveridade } from '../lib/qualidade.js'
 import { dataBR } from '../lib/datas.js'
 import { Tag, useAviso } from '../components/index.jsx'
 
@@ -99,18 +99,9 @@ export function DetalheDaNc({ nc, nome, podeLancar, podeFechar, recarregar, aoFe
         {erro && <div className="estado erro" role="alert">{erro}</div>}
 
         <div className="acoes">
-          {nc.status === 'Aberta' && podeLancar && (
-            <button className="btn pri" disabled={ocupado} onClick={() => agir('encaminhar', 'NC encaminhada para correção.')}>Encaminhar p/ correção</button>
-          )}
-          {nc.status === 'Encaminhada' && podeLancar && (
-            <button className="btn pri" disabled={ocupado} onClick={() => agir('corrigir', 'NC marcada como corrigida.')}>Marcar corrigida</button>
-          )}
-          {nc.status === 'Corrigida' && podeFechar && (
-            <>
-              <button className="btn bad" disabled={ocupado} onClick={() => agir('reprovar', 'NC reprovada: volta para correção.')}>Reprovar</button>
-              <button className="btn ok" disabled={ocupado} onClick={() => agir('aprovar', 'NC aprovada e fechada.')}>Aprovar e fechar</button>
-            </>
-          )}
+          {acoesDaNc(nc, { podeLancar, podeFechar }).map((a) => (
+            <button key={a.acao} className={`btn ${a.tom}`} disabled={ocupado} onClick={() => agir(a.acao, a.aviso)}>{a.rotulo}</button>
+          ))}
           <button className="btn sec" onClick={aoFechar}>Fechar</button>
         </div>
         {nc.status === 'Corrigida' && !podeFechar && <p className="pl-nota">Só gerente e planejador aprovam ou reprovam a correção.</p>}

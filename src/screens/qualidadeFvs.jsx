@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useObra } from '../lib/ObraContext.jsx'
 import { pode } from '../lib/perfis.js'
 import { dataBR } from '../lib/datas.js'
-import { progressoDaVistoria, resumoDoFvs } from '../lib/qualidade.js'
+import { ordenarVistorias, progressoDaVistoria, resumoDoFvs } from '../lib/qualidade.js'
 import { Chips, Tag, Vazio } from '../components/index.jsx'
 import { BarraDeConformidade, NovaVistoria, VistoriaChecklist } from './qualidadeFvsVistoria.jsx'
 import { DetalheDaNc, ListaDeNcs } from './qualidadeFvsNcs.jsx'
@@ -31,7 +31,7 @@ export function QualidadeFvs({ modelos, vistorias, ncs, role, recarregar }) {
   const resumo = resumoDoFvs(vistorias, ncs)
   const vistoria = vistorias.find((v) => v.id === vistoriaId)
   const nc = ncs.find((n) => n.id === ncId)
-  const ordenadas = [...vistorias].sort((a, b) => (a.status === b.status ? b.criada_em.localeCompare(a.criada_em) : a.status === 'Em andamento' ? -1 : 1))
+  const ordenadas = ordenarVistorias(vistorias)
 
   const fecharEditor = () => { setEditor(null); recarregar() }
   const depoisDeCriar = (id) => { setNova(false); recarregar(); setVistoriaId(id) }

@@ -280,7 +280,11 @@ Para que serve: o que está parado e por quê.
 | empreiteiro_id | uuid | sim | |
 | numero | text | sim | |
 | data_inicio | date | sim | |
-| status | text | sim | CHECK: `Ativo`, `Encerrado`. Padrão `Ativo` |
+| tipo | text | não | CHECK: `Global`, `Escopo`. Nulo enquanto o contrato não foi ativado |
+| valor_global | numeric(14,2) | não | só no contrato `Global`: o valor fechado. No `Escopo` fica nulo (o valor vem de `contrato_itens`) |
+| status | text | sim | CHECK: `Em Elaboração`, `Enviado p/ Aprovação`, `Aprovado / Ativo`, `Concluído`. Padrão `Em Elaboração` |
+
+**Regra de negócio:** o contrato anda uma etapa por vez, para frente ou para trás (Kanban da tela Medição). Ao chegar em `Aprovado / Ativo` grava o tipo e o valor, e aí não muda mais. Só contrato `Aprovado / Ativo` recebe avanço e medição. Não volta de `Aprovado / Ativo` se já tem medição aprovada. Só conclui com 100% medido.
 
 ## Tabela `contrato_itens`
 
@@ -311,6 +315,8 @@ Para que serve: a medição de um empreiteiro num período. **Tem valor.**
 | status | text | sim | CHECK: `Em preparo`, `Aguardando aprovação`, `Aprovada`, `Devolvida`. Padrão `Em preparo` |
 | desconto | numeric(14,2) | sim | padrão 0 |
 | valor_total | numeric(14,2) | não | gravado na aprovação |
+| valor_periodo | numeric(14,2) | não | só no contrato `Global`: o valor deste boletim. A soma dos boletins não passa do `valor_global` |
+| itens_digitados | jsonb | não | só no contrato `Escopo`, quando o boletim é digitado item a item: `[{ item_id, quantidade }]`. Nenhum item passa de 100% do contratado |
 | observacao | text | não | |
 | motivo_devolucao | text | não | obrigatório ao devolver |
 | preparado_por_id | uuid | sim | |
@@ -441,6 +447,48 @@ Para que serve: o cronograma de suprimentos (módulo 13), o que precisa chegar, 
 
 **Índices úteis:** `fase_id`, `torre_id`, `data_necessidade`.
 **Regra de negócio:** depois do pedido, só `data_necessidade`, `prazo_entrega_dias` e `observacao` mudam; linha entregue não muda. Desfazer pedido ou chegada limpa as colunas daquela etapa. Só se apaga linha sem pedido.
+
+## Tabelas do Planejamento (`planejamento_atividades`, `planejamento_restricoes`, `planejamento_calendario`)
+
+Para que servem: o Last Planner da obra (módulo Planejamento, 4 abas). **Sem valor.** Todas têm `obra_id`, obrigatório.
+
+### `planejamento_atividades`
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| obra_id | uuid | sim | |
+| pai_id | uuid | não | atividade de cima (EAP em qualquer profundidade); tem que ser da mesma obra |
+| ordem | integer | sim | ≥ 1, entre as irmãs |
+| titulo | text | sim | não vazio |
+| inicio, fim | date | sim | `fim` não antes de `inicio` |
+| progresso | numeric(5,2) | sim | 0 a 100, padrão 0 |
+| arquivada | boolean | sim | padrão não |
+| kanban | text | sim | CHECK: `A Fazer`, `Em Andamento`, `Concluído`. Padrão `A Fazer` |
+| causa | text | não | causa de não realização. CHECK: `Material`, `Projeto`, `Mão de obra`, `Clima`, `Equipamento`, `Outro`. Atividade `Concluído` não tem causa |
+| subtarefas | jsonb | sim | lista de subtarefas (checklist); padrão `[]` |
+
+### `planejamento_restricoes`
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| obra_id | uuid | sim | |
+| atividade_id | uuid | sim | a atividade travada, da mesma obra; some junto com ela |
+| tipo | text | sim | CHECK: `Material`, `Mão de obra`, `Método`, `Equipamento`, `Projeto`, `Segurança`, `Logística` |
+| descricao | text | sim | não vazio |
+| semana_inicio | date | sim | sempre uma segunda-feira |
+| prazo | date | sim | |
+| responsavel_id | uuid | sim | quem destrava |
+| resolvida | boolean | sim | padrão não |
+
+### `planejamento_calendario`
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| obra_id | uuid | sim | único: uma linha por obra |
+| sabado | boolean | sim | trabalha aos sábados; padrão não |
+| feriados | date[] | sim | não contam como dia útil |
+
+**Regra de negócio:** o cronograma nasce da EAP; importar planilha adiciona ou substitui as atividades da obra. A restrição daqui é do médio prazo do Planejamento e é independente da restrição do módulo Programação (`restricoes`).
 
 ## Tabela `solicitacoes`
 
@@ -580,6 +628,10 @@ Vale para todas: a pessoa só alcança linhas das obras em que está em `membros
 - **Apagar:** gerente, só sem pedido.
 - **Registrar ou desfazer pedido** (`fornecedor_id`, `data_pedido`, `data_prometida`): gerente, planejador, administrativo.
 - **Registrar ou desfazer chegada** (`data_chegada`, `observacao_chegada`): gerente, planejador, almoxarife.
+- **Sem login:** nada.
+
+### `planejamento_atividades`, `planejamento_restricoes`, `planejamento_calendario`
+- **Ver / Criar / Editar / Apagar:** gerente, planejador.
 - **Sem login:** nada.
 
 ### `solicitacoes`

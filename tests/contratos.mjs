@@ -2,6 +2,7 @@
 // Roda com `node tests/contratos.mjs` e junto no `npm run check`.
 import * as dados from '../src/lib/dados.js'
 import {
+  ocupadoNoContratoGlobal,
   ETAPAS_DO_CONTRATO, STATUS_ATIVO, derivarLinhaDoBoletim, etapaAnterior, itemQuePassaDeCem, podeConcluirContrato, proximaEtapa,
   unidadeDoServico, valorDaMedicao, valorTotalDoContrato, validarContratoGlobal, validarItensDoEscopo,
 } from '../src/lib/medicao.js'
@@ -103,12 +104,22 @@ conferir('medição em contrato ativo é aceita',
   (await dados.criarMedicao('c5', { periodo_inicio: '2026-11-01', periodo_fim: '2026-11-13' })).erro, null)
 
 // ---------- Boletim: global digitado e limite de 100% ----------
+conferir('global: ocupado soma o valor bruto dos outros boletins, desconto não abre espaço',
+  ocupadoNoContratoGlobal('cx', [
+    { id: 'm1', contrato_id: 'cx', status: 'Aprovada', valor_periodo: 10000, desconto: 1000 },
+    { id: 'm2', contrato_id: 'cx', status: 'Em preparo', valor_periodo: 5000 },
+    { id: 'm3', contrato_id: 'cx', status: 'Devolvida', valor_periodo: null },
+    { id: 'm4', contrato_id: 'outro', status: 'Aprovada', valor_periodo: 9000 },
+  ], 'm2'), 10000)
 const bolGlobal = await dados.criarMedicao('c5', { periodo_inicio: '2026-11-14', periodo_fim: '2026-11-20' })
 const idGlobal = bolGlobal.data.id
 conferir('global: valor que passa de 100% é recusado (10.000 já medidos + 25.000)',
   (await dados.salvarValorDoBoletim(idGlobal, 25000)).erro?.startsWith('Passa de 100% do contrato'), true)
 conferir('global: valor zero é recusado', (await dados.salvarValorDoBoletim(idGlobal, 0)).erro, 'O valor do boletim precisa ser maior que zero.')
 conferir('global: valor que cabe é gravado', (await dados.salvarValorDoBoletim(idGlobal, 20000)).erro, null)
+const bolGlobal2 = await dados.criarMedicao('c5', { periodo_inicio: '2026-11-14', periodo_fim: '2026-11-20' })
+conferir('global: boletim em preparo também ocupa o contrato (10.000 + 20.000 em preparo; cabem 0)',
+  (await dados.salvarValorDoBoletim(bolGlobal2.data.id, 1)).erro?.startsWith('Passa de 100% do contrato'), true)
 conferir('global: enviar com valor gravado passa', (await dados.mudarStatusDaMedicao(idGlobal, 'enviar')).erro, null)
 
 // Drywall (escopo): a tabica tem 50 m. Já há 20 m em aprovação; cabem 30.

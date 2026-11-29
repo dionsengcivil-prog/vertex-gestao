@@ -164,6 +164,16 @@ export function tomDaEtapaDoContrato(status) {
 // Valor de um boletim que já conta no acumulado: aprovado ou aguardando aprovação.
 export const CONTA_NO_ACUMULADO = ['Aprovada', 'Aguardando aprovação']
 
+// Contrato global: quanto do valor fechado os OUTROS boletins já ocupam, para travar em 100%.
+// Conta todo boletim do contrato, em qualquer status (como no escopo, onde a quantidade
+// digitada em qualquer boletim ocupa o item), e pelo valor bruto: desconto não abre espaço
+// para medir além do contratado.
+export function ocupadoNoContratoGlobal(contratoId, medicoes, medicaoId) {
+  return arredondar(medicoes
+    .filter((m) => m.contrato_id === contratoId && m.id !== medicaoId)
+    .reduce((soma, m) => soma + (m.valor_periodo || 0), 0))
+}
+
 // Confere o valor digitado no boletim global: positivo e sem passar do valor total.
 export function validarValorDoBoletim(valor, { valorTotal, acumuladoOutros }) {
   if (valor === '' || valor === null || valor === undefined) return 'Informe o valor deste boletim (R$) ou o percentual.'

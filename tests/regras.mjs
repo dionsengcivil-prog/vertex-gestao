@@ -107,6 +107,9 @@ conferir('só gerente e planejador fecham não conformidade', ['gerente', 'plane
 conferir('só o gerente aprova medição', ['gerente', 'planejador', 'assistente', 'mestre'].filter(pode.aprovarMedicao), ['gerente'])
 conferir('mestre e assistente não veem valor', ['mestre', 'assistente', 'almoxarife', 'cliente'].filter(pode.verValores), [])
 conferir('assistente lança avanço mas não confere', [pode.lancarAvanco('assistente'), pode.conferirAvanco('assistente')], [true, false])
+// O Planejamento é dos dois perfis que o têm no menu: esconder a tela não basta, a leitura também recusa.
+conferir('só gerente e planejador veem o Planejamento',
+  ['gerente', 'planejador', 'assistente', 'mestre', 'administrativo', 'almoxarife', 'diretoria', 'cliente'].filter(pode.verPlanejamento), ['gerente', 'planejador'])
 
 console.log(`${ok}/${tot} — regras`)
 process.exit(ok === tot ? 0 : 1)

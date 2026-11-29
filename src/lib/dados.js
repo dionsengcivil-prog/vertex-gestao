@@ -16,7 +16,7 @@ import { doBanco, linhaDoBanco, linhaParaBanco, paraBanco } from './idsDoBanco.j
 import { soColunas } from './esquema.js'
 import { pode } from './perfis.js'
 import {
-  CONTA_NO_ACUMULADO, STATUS_ATIVO, itemQuePassaDeCem, etapaAnterior, podeConcluirContrato, proximaEtapa, quantidadeQueCabe, resumoDoContrato,
+  STATUS_ATIVO, itemQuePassaDeCem, ocupadoNoContratoGlobal, etapaAnterior, podeConcluirContrato, proximaEtapa, quantidadeQueCabe, resumoDoContrato,
   textoDoFaltante, unidadeDoServico, valorDaMedicao, valorTotalDoContrato, validarContratoGlobal, validarItensDoEscopo,
   validarValorDoBoletim,
 } from './medicao.js'
@@ -36,7 +36,8 @@ import {
 
 const copiar = (lista) => lista.map((linha) => ({ ...linha }))
 // Cópia profunda, para linhas com listas e objetos dentro (grupos de ficha, respostas, linha do tempo).
-const clonarBase = (lista) => JSON.parse(JSON.stringify(lista))
+// Cópia profunda: a tela nunca recebe o objeto guardado, para não alterá-lo sem passar por aqui.
+const clonar = (valor) => JSON.parse(JSON.stringify(valor))
 // A subtarefa é uma lista dentro da atividade: copiada também, para a tela não mexer no original.
 const copiarAtividade = (a) => ({ ...a, subtarefas: a.subtarefas.map((s) => ({ ...s })) })
 
@@ -72,10 +73,10 @@ const t = {
   planejamento_restricoes: copiar(mock.mockPlanejamentoRestricoes),
   planejamento_calendario: copiar(mock.mockPlanejamentoCalendario),
   pendencias: copiar(mock.mockPendencias),
-  fvs_modelos: clonarBase(mock.mockFvsModelos),
-  fvs_vistorias: clonarBase(mock.mockFvsVistorias),
-  fvs_ncs: clonarBase(mock.mockFvsNcs),
-  gemba: clonarBase(mock.mockGembaObservacoes),
+  fvs_modelos: clonar(mock.mockFvsModelos),
+  fvs_vistorias: clonar(mock.mockFvsVistorias),
+  fvs_ncs: clonar(mock.mockFvsNcs),
+  gemba: clonar(mock.mockGembaObservacoes),
 }
 
 let obraAtual = null
@@ -410,6 +411,8 @@ async function apagarAtividadesDoPlano(ids) {
 }
 
 export async function carregarPlanejamento() {
+  const sem = negado(pode.verPlanejamento)
+  if (sem) return falha(sem)
   const [atividades, restricoes, calendarios] = await Promise.all([
     lerLinhasDoPlano(TABELA_ATIVIDADES), lerLinhasDoPlano(TABELA_RESTRICOES), lerLinhasDoPlano(TABELA_CALENDARIO),
   ])
@@ -584,17 +587,19 @@ export async function importarAtividadesPlanejadas(itens, modo) {
 // Pendências de vistoria (aba 1). Ainda em dados de exemplo, em memória: vale até recarregar a página.
 
 // A hora do carimbo das observações vem do relógio; a data segue o "hoje" dos exemplos.
-const seloAgora = () => carimbo(hoje(), new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
+// A hora do relógio do aparelho; a DATA vem sempre de hoje(), nunca de new Date().
+export const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+const seloAgora = () => carimbo(hoje(), horaAgora())
 
 export function carregarQualidade() {
   const sem = negado(pode.verQualidade)
   if (sem) return falha(sem)
   return resposta({
     pendencias: copiar(daObra(t.pendencias)),
-    modelos: clonarBase(daObra(t.fvs_modelos)),
-    vistorias: clonarBase(daObra(t.fvs_vistorias)),
-    ncs: clonarBase(daObra(t.fvs_ncs)),
-    gemba: clonarBase(daObra(t.gemba)),
+    modelos: clonar(daObra(t.fvs_modelos)),
+    vistorias: clonar(daObra(t.fvs_vistorias)),
+    ncs: clonar(daObra(t.fvs_ncs)),
+    gemba: clonar(daObra(t.gemba)),
   })
 }
 
@@ -653,8 +658,6 @@ export function adicionarObservacaoNaPendencia(id, texto) {
 // Modelos de ficha, vistorias (marcar OK, NC ou N.A. em cada item) e não conformidades.
 // Também em dados de exemplo, em memória, por enquanto.
 
-const clonar = (valor) => JSON.parse(JSON.stringify(valor))
-const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 // Só gerente e planejador mexem nos modelos. Editar sobe a versão; vistorias antigas guardam a sua cópia.
 export function salvarModeloFvs({ id, nome, categoria, grupos }) {
@@ -1062,9 +1065,7 @@ export function salvarValorDoBoletim(medicaoId, valor) {
   if (erro) return falha(erro)
   const contrato = achar(t.contratos, medicao.contrato_id)
   if (contrato.tipo !== 'Global') return falha('Este contrato é por escopo: o valor do boletim vem dos avanços conferidos.')
-  const acumuladoOutros = daObra(t.medicoes)
-    .filter((m) => m.contrato_id === contrato.id && m.id !== medicao.id && CONTA_NO_ACUMULADO.includes(m.status))
-    .reduce((s, m) => s + valorDaMedicao(m, [], [contrato], []), 0)
+  const acumuladoOutros = ocupadoNoContratoGlobal(contrato.id, daObra(t.medicoes), medicao.id)
   const erroDoValor = validarValorDoBoletim(valor, { valorTotal: valorTotalDoContrato(contrato, []), acumuladoOutros })
   if (erroDoValor) return falha(erroDoValor)
   medicao.valor_periodo = Number(valor)

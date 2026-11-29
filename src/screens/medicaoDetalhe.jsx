@@ -4,7 +4,7 @@ import { useObra } from '../lib/ObraContext.jsx'
 import { useDados } from '../lib/useDados.js'
 import { medicaoEditavel, podeEntrarNaMedicao } from '../lib/fluxos.js'
 import {
-  CONTA_NO_ACUMULADO, derivarLinhaDoBoletim, precoDoAvanco, resumoDosItens, tomDaMedicao, valorDaMedicao, valorDoAvanco, valorTotalDoContrato,
+  derivarLinhaDoBoletim, ocupadoNoContratoGlobal, precoDoAvanco, resumoDosItens, tomDaMedicao, valorDaMedicao, valorDoAvanco, valorTotalDoContrato,
 } from '../lib/medicao.js'
 import { moeda, preco, quantidade } from '../lib/formato.js'
 import { dataBR } from '../lib/datas.js'
@@ -33,16 +33,16 @@ export function MedicaoDetalhe({ goto, params, profile }) {
   const incluidos = avancos.filter((a) => a.medicao_id === medicao.id)
   const total = valorDaMedicao(medicao, avancos, contratos, itens)
   const editando = medicaoEditavel(medicao) && pode.prepararMedicao(role)
+  const global = contrato.tipo === 'Global'
   // Os dois modos do escopo não se misturam: ou o boletim vem dos avanços, ou é digitado por item.
   const digitadoPorItem = (medicao.itens_digitados || []).length > 0
   const livres = editando && !digitadoPorItem ? avancos.filter((a) => podeEntrarNaMedicao(a, contrato)) : []
-  const global = contrato.tipo === 'Global'
   const valorTotal = valorTotalDoContrato(contrato, itens)
   const centavos = (v) => Math.round(v * 100) / 100
   // Quanto o contrato já tem medido com este boletim (aprovado, em aprovação e este).
-  const acumuladoOutros = medicoes
-    .filter((m) => m.contrato_id === contrato.id && m.id !== medicao.id && CONTA_NO_ACUMULADO.includes(m.status))
-    .reduce((s, m) => s + valorDaMedicao(m, avancos, contratos, itens), 0)
+  const acumuladoOutros = global
+    ? ocupadoNoContratoGlobal(contrato.id, medicoes, medicao.id)
+    : medicoes.filter((m) => m.contrato_id === contrato.id && m.id !== medicao.id).reduce((s, m) => s + valorDaMedicao(m, avancos, contratos, itens), 0)
   const acumuladoComEste = centavos(acumuladoOutros + total)
   const percentualComEste = valorTotal ? Math.round((100 * acumuladoComEste) / valorTotal) : 0
   const itensResumo = global ? [] : resumoDosItens(contrato, itens, avancos, medicao, medicoes)

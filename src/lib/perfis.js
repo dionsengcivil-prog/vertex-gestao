@@ -81,6 +81,7 @@ export const pode = {
   programarSemana: em('gerente', 'planejador'),
   criarRestricao: em('gerente', 'planejador', 'assistente'),
   // Planejamento (EAP, cronograma e Kanban): só gerente e planejador por enquanto.
+  verPlanejamento: em('gerente', 'planejador'),
   planejarLongo: em('gerente', 'planejador'),
   operarCurto: em('gerente', 'planejador'),
   removerRestricao: em('gerente', 'planejador'),

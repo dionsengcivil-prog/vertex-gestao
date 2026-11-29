@@ -292,3 +292,22 @@ export function descreverFiltrosDoRelatorio(pendencias, gemba, nomeDaPessoa) {
   if (gemba.busca && gemba.busca.trim()) doGemba.push(`Busca: "${gemba.busca.trim()}"`)
   return { pendencias: daPendencia, gemba: doGemba }
 }
+
+// Os botões que a NC permite agora: status e perfil decidem, não a tela.
+// 'fechar' é de quem aprova (gerente e planejador); os outros passos, de quem lança.
+export function acoesDaNc(nc, { podeLancar, podeFechar }) {
+  if (nc.status === 'Aberta' && podeLancar) return [{ acao: 'encaminhar', rotulo: 'Encaminhar p/ correção', tom: 'pri', aviso: 'NC encaminhada para correção.' }]
+  if (nc.status === 'Encaminhada' && podeLancar) return [{ acao: 'corrigir', rotulo: 'Marcar corrigida', tom: 'pri', aviso: 'NC marcada como corrigida.' }]
+  if (nc.status === 'Corrigida' && podeFechar) {
+    return [
+      { acao: 'reprovar', rotulo: 'Reprovar', tom: 'bad', aviso: 'NC reprovada: volta para correção.' },
+      { acao: 'aprovar', rotulo: 'Aprovar e fechar', tom: 'ok', aviso: 'NC aprovada e fechada.' },
+    ]
+  }
+  return []
+}
+
+// Vistoria em andamento primeiro; dentro de cada grupo, a mais nova em cima.
+export function ordenarVistorias(vistorias) {
+  return [...vistorias].sort((a, b) => (a.status === b.status ? b.criada_em.localeCompare(a.criada_em) : a.status === 'Em andamento' ? -1 : 1))
+}
