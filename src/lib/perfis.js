@@ -24,9 +24,10 @@ export const TELAS = {
   usuarios: { nome: 'Usuários', icone: 'usuarios' },
   perfil: { nome: 'Meu perfil', curto: 'Perfil', icone: 'perfil' },
   notas: { nome: 'Notas', icone: 'notas' },
-  estoque: { nome: 'Estoque', icone: 'estoque', onda: 2 },
-  financeiro: { nome: 'Financeiro', curto: 'Financ.', icone: 'financeiro', onda: 2 },
-  orcamento: { nome: 'Orçamento', icone: 'orcamento', onda: 2 },
+  estoque: { nome: 'Estoque', icone: 'estoque' },
+  financeiro: { nome: 'Financeiro', curto: 'Financ.', icone: 'financeiro' },
+  orcamento: { nome: 'Orçamento', icone: 'orcamento' },
+  suprimentos: { nome: 'Suprimentos', curto: 'Suprim.', icone: 'suprimentos' },
   solicitacoes: { nome: 'Solicitações', curto: 'Solicit.', icone: 'solicitacoes', onda: 2 },
   resumo: { nome: 'Resumo por torre', curto: 'Resumo', icone: 'painel', onda: 2 },
   resumocliente: { nome: 'Resumo do cliente', curto: 'Resumo', icone: 'painel', onda: 2 },
@@ -34,12 +35,12 @@ export const TELAS = {
 
 // A primeira tela da lista é a tela inicial do perfil.
 const MENUS = {
-  gerente: ['painel', 'avanco', 'programacao', 'medicao', 'diario', 'notas', 'estoque', 'financeiro', 'orcamento', 'solicitacoes', 'estrutura', 'usuarios', 'perfil'],
-  planejador: ['painel', 'avanco', 'programacao', 'medicao', 'diario', 'notas', 'estoque', 'financeiro', 'solicitacoes', 'perfil'],
-  assistente: ['avanco', 'diario', 'programacao', 'estoque', 'perfil'],
-  administrativo: ['notas', 'financeiro', 'perfil'],
-  almoxarife: ['notas', 'estoque', 'perfil'],
-  mestre: ['diario', 'solicitacoes', 'avanco', 'perfil'],
+  gerente: ['painel', 'avanco', 'programacao', 'medicao', 'diario', 'notas', 'estoque', 'suprimentos', 'financeiro', 'orcamento', 'solicitacoes', 'estrutura', 'usuarios', 'perfil'],
+  planejador: ['painel', 'avanco', 'programacao', 'medicao', 'diario', 'notas', 'estoque', 'suprimentos', 'financeiro', 'solicitacoes', 'perfil'],
+  assistente: ['avanco', 'diario', 'programacao', 'estoque', 'suprimentos', 'perfil'],
+  administrativo: ['notas', 'estoque', 'suprimentos', 'financeiro', 'perfil'],
+  almoxarife: ['notas', 'estoque', 'suprimentos', 'perfil'],
+  mestre: ['diario', 'solicitacoes', 'avanco', 'suprimentos', 'perfil'],
   diretoria: ['resumo', 'perfil'],
   cliente: ['resumocliente', 'perfil'],
 }
@@ -85,6 +86,19 @@ export const pode = {
   conferirNota: em('almoxarife'),
   validarNota: em('gerente', 'administrativo'),
   verNotas: em('gerente', 'planejador', 'administrativo', 'almoxarife'),
+  // Estoque: só quantidade, sem valor; por isso o assistente vê.
+  verEstoque: em('gerente', 'planejador', 'assistente', 'administrativo', 'almoxarife'),
+  lancarSaida: em('gerente', 'assistente', 'almoxarife'),
+  criarInsumo: em('gerente', 'almoxarife'),
+  // Orçamento e Financeiro: o administrativo vê só a parte de notas.
+  editarOrcamento: em('gerente'),
+  verFinanceiro: em('gerente', 'planejador', 'diretoria'),
+  verFinanceiroDeNotas: em('administrativo'),
+  // Suprimentos: data e quantidade, sem valor; por isso assistente e mestre veem.
+  verSuprimentos: em('gerente', 'planejador', 'assistente', 'administrativo', 'almoxarife', 'mestre'),
+  planejarSuprimento: em('gerente', 'planejador'),
+  registrarPedido: em('gerente', 'planejador', 'administrativo'),
+  registrarChegada: em('gerente', 'planejador', 'almoxarife'),
   alterarEstrutura: em('gerente'),
   gerenciarUsuarios: em('gerente'),
 }

@@ -1,6 +1,6 @@
 // Notas e almoxarifado: o caminho da nota, quem pode cada passo e a separação entre obras.
 import * as dados from '../src/lib/dados.js'
-import { conferirRecebimento, totalDaNota, transicaoDaNota } from '../src/lib/fluxos.js'
+import { acoesDaNota, conferirRecebimento, ordenarNotas, totalDaNota, transicaoDaNota } from '../src/lib/fluxos.js'
 import { menuDoPerfil } from '../src/lib/perfis.js'
 
 let ok = 0
@@ -35,6 +35,22 @@ conferir('quantidade diferente com observação = Divergente', conferirRecebimen
 conferir('item sem quantidade recebida é recusado', Boolean(conferirRecebimento({ status: 'Lançada' }, itens, { a: 100, b: '' }).erro), true)
 conferir('nota sem item não é conferida', Boolean(conferirRecebimento({ status: 'Lançada' }, [], {}).erro), true)
 conferir('nota Divergente não é validada', Boolean(transicaoDaNota({ status: 'Divergente' }, 'validar').erro), true)
+conferir('nota sem item não vai para Aguardando material', Boolean(transicaoDaNota({ status: 'Lançada' }, 'aguardar', 0).erro), true)
+conferir('nota com item vai para Aguardando material', transicaoDaNota({ status: 'Lançada' }, 'aguardar', 1), { status: 'Aguardando material' })
+conferir('lista: validadas no fim, a emissão mais antiga primeiro',
+  ordenarNotas([{ id: 'v', status: 'Validada', data_emissao: '2026-01-01' }, { id: 'b', status: 'Lançada', data_emissao: '2026-11-10' }, { id: 'a', status: 'Divergente', data_emissao: '2026-11-01' }]).map((n) => n.id), ['a', 'b', 'v'])
+
+// ---------- Botões que cada perfil vê ----------
+const nada = { editar: false, aguardar: false, conferir: false, validar: false }
+conferir('planejador não vê botão nenhum, em nota nenhuma',
+  ['Lançada', 'Aguardando material', 'Recebida conferida', 'Divergente', 'Validada'].every((st) => JSON.stringify(acoesDaNota({ status: st }, 2, 'planejador')) === JSON.stringify(nada)), true)
+conferir('gerente em nota Lançada com item: edita e marca aguardando, não confere',
+  acoesDaNota({ status: 'Lançada' }, 1, 'gerente'), { editar: true, aguardar: true, conferir: false, validar: false })
+conferir('gerente em nota Lançada sem item: não vê Aguardando material',
+  acoesDaNota({ status: 'Lançada' }, 0, 'gerente').aguardar, false)
+conferir('gerente valida nota Recebida conferida', acoesDaNota({ status: 'Recebida conferida' }, 1, 'gerente'), { editar: false, aguardar: false, conferir: false, validar: true })
+conferir('almoxarife confere, não valida', acoesDaNota({ status: 'Recebida conferida' }, 1, 'almoxarife'), { editar: false, aguardar: false, conferir: true, validar: false })
+conferir('nota Validada: ninguém mexe', ['gerente', 'administrativo', 'almoxarife'].every((r) => JSON.stringify(acoesDaNota({ status: 'Validada' }, 1, r)) === JSON.stringify(nada)), true)
 conferir('nota Lançada não pula direto para Validada', Boolean(transicaoDaNota({ status: 'Lançada' }, 'validar').erro), true)
 
 // ---------- Quem vê ----------
@@ -64,6 +80,24 @@ conferir('insumo novo sem unidade é recusado', Boolean((await dados.adicionarIt
 const lerNota = async () => (await dados.carregarNotas()).data.notas.find((n) => n.id === nota.id)
 conferir('o total acompanha os itens (100 × 33 + 200 × 4,50)', (await lerNota()).valor_total, 4200)
 
+// Cabeçalho editável antes da conferência
+const cabecalho = { fornecedor_id: nota.fornecedor_id, numero: '8001', data_emissao: '2026-11-12', fase_id: 'f2' }
+conferir('edita data e fase da nota', ((await dados.editarNota(nota.id, cabecalho)).data || {}).fase_id, 'f2')
+conferir('a edição ficou gravada', [(await lerNota()).data_emissao, (await lerNota()).fase_id], ['2026-11-12', 'f2'])
+conferir('edição sem número é recusada', Boolean((await dados.editarNota(nota.id, { ...cabecalho, numero: '  ' })).erro), true)
+conferir('edição com data no futuro é recusada', Boolean((await dados.editarNota(nota.id, { ...cabecalho, data_emissao: '2026-12-01' })).erro), true)
+conferir('salvar a nota sem mudar o número não acusa duplicada', Boolean((await dados.editarNota(nota.id, cabecalho)).erro), false)
+const { data: outra } = await dados.salvarNota({ ...base, numero: '8002', fornecedor_id: nota.fornecedor_id })
+conferir('editar para o número de outra nota do mesmo fornecedor é recusado',
+  (await dados.editarNota(outra.id, { ...cabecalho, numero: '8001' })).erro, 'Esta nota já foi lançada: mesmo fornecedor e mesmo número.')
+conferir('nota sem item não vai para Aguardando material', Boolean((await dados.mudarStatusDaNota(outra.id, 'aguardar')).erro), true)
+const antes = (await dados.carregarNotas()).data.fornecedores.length
+await dados.salvarNota({ ...base, numero: '', novo_fornecedor: 'Fornecedor Recusado' })
+conferir('nota recusada não deixa fornecedor novo sobrando', (await dados.carregarNotas()).data.fornecedores.length, antes)
+entrar(planejador)
+conferir('planejador não edita o cabeçalho', (await dados.editarNota(nota.id, cabecalho)).erro, SEM_PERMISSAO)
+entrar(administrativo)
+
 conferir('administrativo não confere recebimento', (await dados.conferirNota(nota.id, {})).erro, SEM_PERMISSAO)
 conferir('nota não conferida não é validada', Boolean((await dados.mudarStatusDaNota(nota.id, 'validar')).erro), true)
 conferir('administrativo marca Aguardando material', (await dados.mudarStatusDaNota(nota.id, 'aguardar')).data.status, 'Aguardando material')
@@ -77,6 +111,10 @@ conferir('faltou material sem explicar: recusado', Boolean((await dados.conferir
 conferir('faltou material com observação: Divergente',
   (await dados.conferirNota(nota.id, { ...tudoCerto, [itemNovo.id]: 180 }, 'Faltaram 20 m.')).data.status, 'Divergente')
 conferir('almoxarife não valida', (await dados.mudarStatusDaNota(nota.id, 'validar')).erro, SEM_PERMISSAO)
+entrar(gerente)
+conferir('gerente não confere recebimento', (await dados.conferirNota(nota.id, tudoCerto)).erro, SEM_PERMISSAO)
+conferir('depois da conferência o cabeçalho não muda mais', Boolean((await dados.editarNota(nota.id, cabecalho)).erro), true)
+entrar(almoxarife)
 conferir('depois da conferência os itens não mudam mais', Boolean((await dados.removerItemDaNota(nota.id, itemNovo.id)).erro), true)
 conferir('chegou o resto: conferir de novo vira Recebida conferida', (await dados.conferirNota(nota.id, tudoCerto)).data.status, 'Recebida conferida')
 
@@ -85,6 +123,16 @@ const { data: validada } = await dados.mudarStatusDaNota(nota.id, 'validar')
 conferir('administrativo valida, com data e autor', [validada.status, validada.validada_por_id, validada.validada_em], ['Validada', 'p4', '2026-11-13'])
 entrar(almoxarife)
 conferir('nota validada não é conferida de novo', Boolean((await dados.conferirNota(nota.id, tudoCerto)).erro), true)
+
+// ---------- Gerente valida ----------
+entrar(administrativo)
+const { data: doGerente } = await dados.salvarNota({ ...base, numero: '8003', fornecedor_id: 'fo1' })
+await dados.adicionarItemDaNota(doGerente.id, { insumo_id: 'in2', quantidade: 10, valor_unitario: 30 })
+entrar(almoxarife)
+const itemG = (await dados.carregarNotas()).data.itens.find((i) => i.nota_id === doGerente.id)
+await dados.conferirNota(doGerente.id, { [itemG.id]: 10 })
+entrar(gerente)
+conferir('gerente valida, com data e autor', (await dados.mudarStatusDaNota(doGerente.id, 'validar')).data.validada_por_id, 'p1')
 
 // ---------- Multi-obra ----------
 entrar(gerente, 'o2')
@@ -97,6 +145,11 @@ conferir('na obra 2, fase da obra 1 não aceita nota',
   Boolean((await dados.salvarNota({ fornecedor_id: 'fo5', numero: '1', data_emissao: '2026-11-13', fase_id: 'f1' })).erro), true)
 conferir('na obra 2, fornecedor da obra 1 não serve',
   Boolean((await dados.salvarNota({ fornecedor_id: 'fo1', numero: '1', data_emissao: '2026-11-13', fase_id: 'f3' })).erro), true)
+
+entrar(almoxarife, 'o2')
+conferir('na obra 2 o almoxarife confere a nota de lá', (await dados.conferirNota('n6', { ni6: 9000 })).data.status, 'Recebida conferida')
+entrar(almoxarife, 'o1')
+conferir('de volta na obra 1, a nota da obra 2 não existe', (await dados.conferirNota('n6', { ni6: 9000 })).erro, 'Nota não encontrada nesta obra.')
 
 console.log(`${ok}/${tot} — notas`)
 process.exit(ok === tot ? 0 : 1)

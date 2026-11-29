@@ -374,7 +374,7 @@ Proposta: **"Quanto custou, em material e mão de obra, cada pavimento de cada t
 
 # A conta que vai chegar depois
 
-- `[PENDENTE: tabela "suprimentos" no PRD-BACKEND.md]` — custo: o módulo Cronograma de suprimentos está no plano e no PRD-FRONTEND, mas a tabela e as permissões dele ainda não foram escritas no PRD do banco.
+- Tabela `suprimentos` escrita no PRD-BACKEND.md em 29/11, com as permissões.
 - `[PENDENTE: colunas das planilhas atuais de cronograma de suprimentos]` — custo: o módulo foi escrito sem olhar as planilhas em uso; pode faltar coluna que o dono usa hoje.
 - `[PENDENTE: caso concreto de medição errada ou atrasada]` — custo: o sistema fica sem um exemplo real para testar a medição.
 - `[PENDENTE: data em que quer estar usando]` — custo: sem data não dá para dizer se a Onda 2 cabe; a 10 horas por semana, as duas ondas são um projeto de meses, não de semanas.

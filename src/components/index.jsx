@@ -15,6 +15,7 @@ const DESENHOS = {
   financeiro: <><circle cx="12" cy="12" r="9" /><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 2 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2" /></>,
   orcamento: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></>,
   solicitacoes: <><path d="M2 17h3l2-6h8l3 3h4v3h-2" /><circle cx="8" cy="18" r="2" /><circle cx="18" cy="18" r="2" /><path d="M10 18h6M9 11V6h4" /></>,
+  suprimentos: <><path d="M3 7l6-3 6 3v7l-6 3-6-3z" /><path d="M3 7l6 3 6-3M9 10v7" /><circle cx="18" cy="17" r="4" /><path d="M18 15v2l1.5 1" /></>,
   mais: <><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></>,
   voltar: <path d="M15 5l-7 7 7 7" />,
   seta: <path d="M9 5l7 7-7 7" />,
@@ -141,6 +142,7 @@ export function useAviso() {
 
 // ---------- Formulário em folha (sobe do pé da tela no celular) ----------
 // campos: [{ nome, rotulo, tipo, opcoes, obrigatorio, se, ajuda }]
+//   obrigatorio: bool, ou (valores) => bool quando depende de outro campo
 //   tipo: 'texto' | 'longo' | 'numero' | 'data' | 'lista' | 'marcar' | 'foto'
 //   opcoes: [{ id, nome }] ou uma função (valores) => lista, para lista que
 //           depende de outro campo (ex.: pavimentos da torre escolhida)
@@ -155,9 +157,10 @@ export function Formulario({ titulo, campos, inicial = {}, rotuloSalvar = 'Salva
 
   const visiveis = campos.filter((c) => !c.se || c.se(valores))
   const mudar = (nome, valor) => setValores((v) => ({ ...v, [nome]: valor }))
+  const exigido = (c) => (typeof c.obrigatorio === 'function' ? c.obrigatorio(valores) : c.obrigatorio)
   const faltando = (c) => {
     const v = valores[c.nome]
-    return c.obrigatorio && (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0))
+    return exigido(c) && (v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0))
   }
 
   const enviar = async (evento) => {
@@ -183,7 +186,7 @@ export function Formulario({ titulo, campos, inicial = {}, rotuloSalvar = 'Salva
     if (c.tipo === 'lista') {
       return (
         <select id={id} value={valor} onChange={(e) => mudar(c.nome, e.target.value)}>
-          <option value="">{c.obrigatorio ? 'Escolha…' : '— nenhum —'}</option>
+          <option value="">{exigido(c) ? 'Escolha…' : '— nenhum —'}</option>
           {opcoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
         </select>
       )
@@ -220,7 +223,7 @@ export function Formulario({ titulo, campos, inicial = {}, rotuloSalvar = 'Salva
         <h2>{titulo}</h2>
         {visiveis.map((c) => (
           <div key={c.nome} className={`campo ${erros[c.nome] ? 'com-erro' : ''}`}>
-            <label htmlFor={`campo-${c.nome}`}>{c.rotulo}{c.obrigatorio ? '' : ' (opcional)'}</label>
+            <label htmlFor={`campo-${c.nome}`}>{c.rotulo}{exigido(c) ? '' : ' (opcional)'}</label>
             {entrada(c)}
             {c.ajuda && <small>{c.ajuda}</small>}
             {erros[c.nome] && <small className="erro">{erros[c.nome]}</small>}

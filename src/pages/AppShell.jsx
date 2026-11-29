@@ -19,12 +19,16 @@ import { Usuarios } from '../screens/usuarios.jsx'
 import { Perfil } from '../screens/perfil.jsx'
 import { Notas } from '../screens/notas.jsx'
 import { Nota } from '../screens/nota.jsx'
+import { Estoque, Insumo } from '../screens/estoque.jsx'
+import { Orcamento } from '../screens/orcamento.jsx'
+import { Financeiro } from '../screens/financeiro.jsx'
+import { Suprimento, Suprimentos } from '../screens/suprimentos.jsx'
 import { Mais } from '../screens/mais.jsx'
 import { EmBreve } from '../screens/embreve.jsx'
 
 // Uma shell só para os oito perfis: o que muda entre eles é o menu, que vem de
 // lib/perfis.js. Telas de detalhe pertencem a um item de menu (o "pai").
-const PAI = { pavimento: 'avanco', diarioDia: 'diario', contrato: 'medicao', medicaoDetalhe: 'medicao', nota: 'notas' }
+const PAI = { pavimento: 'avanco', diarioDia: 'diario', contrato: 'medicao', medicaoDetalhe: 'medicao', nota: 'notas', insumo: 'estoque', suprimento: 'suprimentos' }
 
 function SeletorDeObra() {
   const { obras, obra, trocarObra } = useObra()
@@ -95,6 +99,12 @@ function Telas({ profile, aoSair }) {
       case 'medicaoDetalhe': corpo = <MedicaoDetalhe {...props} />; break
       case 'notas': corpo = <Notas {...props} />; break
       case 'nota': corpo = <Nota {...props} />; break
+      case 'estoque': corpo = <Estoque {...props} />; break
+      case 'insumo': corpo = <Insumo {...props} />; break
+      case 'orcamento': corpo = <Orcamento {...props} />; break
+      case 'financeiro': corpo = <Financeiro {...props} />; break
+      case 'suprimentos': corpo = <Suprimentos {...props} />; break
+      case 'suprimento': corpo = <Suprimento {...props} />; break
       case 'estrutura': corpo = <Estrutura {...props} />; break
       case 'usuarios': corpo = <Usuarios {...props} />; break
       case 'mais': corpo = <Mais itens={barra.extras} goto={goto} />; break

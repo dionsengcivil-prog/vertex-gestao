@@ -1,6 +1,8 @@
 // O que pode mudar de status, e quando. Regra pura: é daqui que as telas e a
 // camada de dados tiram a decisão. Os textos de status são os do PRD-BACKEND.
 
+import { pode } from './perfis.js'
+
 const erro = (texto) => ({ erro: texto })
 
 // ---------- Avanço: Lançado → Conferido → Medido ----------
@@ -103,6 +105,29 @@ export function validarObra(obra, outras) {
 
 // ---------- Nota: Lançada → Aguardando material → Recebida conferida | Divergente → Validada ----------
 
+export const STATUS_DA_NOTA = ['Lançada', 'Aguardando material', 'Recebida conferida', 'Divergente', 'Validada']
+
+export const tomDaNota = (status) => ({ 'Validada': 'ok', 'Recebida conferida': 'info', 'Divergente': 'bad', 'Aguardando material': 'warn' }[status] || '')
+
+// Validadas vão para o fim; entre as demais, a emissão mais antiga primeiro.
+export function ordenarNotas(notas) {
+  return [...notas].sort((a, b) => (a.status === 'Validada') - (b.status === 'Validada') || (a.data_emissao < b.data_emissao ? -1 : a.data_emissao > b.data_emissao ? 1 : 0))
+}
+
+export const itemDivergente = (item) => item.quantidade_recebida != null && item.quantidade_recebida !== item.quantidade
+
+// O que este perfil pode fazer nesta nota agora. A tela só mostra o botão;
+// a camada de dados confere de novo na gravação.
+export function acoesDaNota(nota, quantosItens, role) {
+  const editar = notaEditavel(nota) && pode.lancarNota(role)
+  return {
+    editar,
+    aguardar: editar && nota.status === 'Lançada' && quantosItens > 0,
+    conferir: nota.status !== 'Validada' && quantosItens > 0 && pode.conferirNota(role),
+    validar: nota.status === 'Recebida conferida' && pode.validarNota(role),
+  }
+}
+
 // Cabeçalho e itens só mudam antes da conferência do almoxarife.
 export function notaEditavel(nota) {
   return nota.status === 'Lançada' || nota.status === 'Aguardando material'
@@ -123,8 +148,11 @@ export function conferirRecebimento(nota, itens, recebidas, observacao = '') {
   return { status: divergente ? 'Divergente' : 'Recebida conferida' }
 }
 
-export function transicaoDaNota(nota, acao) {
-  if (acao === 'aguardar') return nota.status === 'Lançada' ? { status: 'Aguardando material' } : erro('Só nota Lançada pode ir para Aguardando material.')
+export function transicaoDaNota(nota, acao, quantosItens = 0) {
+  if (acao === 'aguardar') {
+    if (nota.status !== 'Lançada') return erro('Só nota Lançada pode ir para Aguardando material.')
+    return quantosItens > 0 ? { status: 'Aguardando material' } : erro('Adicione pelo menos um item antes.')
+  }
   if (acao === 'validar') {
     return nota.status === 'Recebida conferida' ? { status: 'Validada' } : erro('Só nota com recebimento conferido, sem divergência, pode ser validada.')
   }

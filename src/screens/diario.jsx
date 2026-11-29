@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { abrirDiarioDeHoje, hoje, listarDiarios } from '../lib/dados.js'
+import { useObra } from '../lib/ObraContext.jsx'
 import { useDados } from '../lib/useDados.js'
 import { pode } from '../lib/perfis.js'
 import { dataBR } from '../lib/datas.js'
-import { Cartao, Chips, Estado, Tag, Vazio, useAviso } from '../components/index.jsx'
+import { Cartao, Chips, Estado, Icon, Tag, Vazio, useAviso } from '../components/index.jsx'
 
 export const tomDoDiario = (status) => ({ 'Revisado': 'ok', 'Enviado': 'warn' }[status] || '')
 
@@ -12,6 +13,7 @@ const FILTROS = [{ id: 'todos', nome: 'Todos' }, { id: 'Rascunho', nome: 'Rascun
 // Lista dos diários de obra, o mais recente primeiro.
 export function Diario({ goto, profile }) {
   const avisar = useAviso()
+  const { nome } = useObra()
   const [filtro, setFiltro] = useState('todos')
   const { data, erro, carregando } = useDados(listarDiarios)
   const podeLancar = pode.lancarDiario(profile.role)
@@ -46,7 +48,25 @@ export function Diario({ goto, profile }) {
           <button key={d.id} className="lin" onClick={() => goto('diarioDia', { diarioId: d.id })}>
             <span className="tx">
               <span className="t1">{dataBR(d.data, true)}</span>
-              <span className="t2">{d.clima_manha} / {d.clima_tarde} · efetivo {d.efetivo_total} · {d.total_fotos} fotos</span>
+              <span className="clima">
+                <Tag>Manhã · {d.clima_manha || '—'}</Tag>
+                <Tag>Tarde · {d.clima_tarde || '—'}</Tag>
+              </span>
+              <span className="t2">
+                Efetivo {d.efetivo_total} · {d.total_fotos} {d.total_fotos === 1 ? 'foto' : 'fotos'}
+                {d.servicos.length > 0 && ` · ${d.servicos.map((sv) => `${nome('servico', sv.servico_id)} (${nome('torre', sv.torre_id)})`).join(', ')}`}
+              </span>
+              {d.ocorrencias && <span className="t2"><b>{d.ocorrencias}</b></span>}
+              {d.miniaturas.length > 0 && (
+                <span className="miniaturas">
+                  {d.miniaturas.map((f) => (
+                    <span key={f.id} className="foto">
+                      {f.url ? <img src={f.url} alt={f.legenda || 'Foto do diário'} /> : <Icon nome="foto" />}
+                    </span>
+                  ))}
+                  {d.total_fotos > d.miniaturas.length && <span className="foto mais">+{d.total_fotos - d.miniaturas.length}</span>}
+                </span>
+              )}
             </span>
             <Tag tom={tomDoDiario(d.status)}>{d.status}</Tag>
           </button>

@@ -3,6 +3,7 @@ import { useObra } from '../lib/ObraContext.jsx'
 import { useDados } from '../lib/useDados.js'
 import { cicloDaTorre, diasParado, resumoDoEfetivo, tomDaRestricao, tomDoCiclo } from '../lib/ciclo.js'
 import { prontoParaMedir } from '../lib/medicao.js'
+import { temNumeros, tomDoUso, usoDoCusto } from '../lib/financeiro.js'
 import { moeda, milhares } from '../lib/formato.js'
 import { dataBR } from '../lib/datas.js'
 import { Barra, Cartao, Estado, Kpi, Tag } from '../components/index.jsx'
@@ -111,9 +112,26 @@ export function Painel({ goto }) {
         </Cartao>
       </div>
 
-      <Cartao rotulo="Saúde financeira" lado={<Tag>Onda 2</Tag>}>
-        <div className="linha-vazia">Receita × comprometido × incorrido por fase e por torre chega com as notas e o orçamento, na Onda 2.</div>
-      </Cartao>
+      {data.financeiro && (
+        <Cartao rotulo="Saúde financeira" lado={<button className="link" onClick={() => goto('financeiro')}>Financeiro</button>}>
+          {!data.financeiro.some(temNumeros) && (
+            <div className="linha-vazia">Sem orçamento nem contrato nesta obra ainda.</div>
+          )}
+          {data.financeiro.filter(temNumeros).map((f) => (
+            <button key={f.fase_id} className="lin" onClick={() => goto('financeiro')}>
+              <span className="tx">
+                <span className="t1">{nome('fase', f.fase_id)}</span>
+                <span className="t2">
+                  Receita {moeda(f.receita)} · comprometido {moeda(f.comprometido)} · incorrido {moeda(f.incorrido)}
+                  {f.saldo < 0 && <b> · passou do custo previsto</b>}
+                </span>
+                <Barra percentual={usoDoCusto(f)} tom={tomDoUso(f)} />
+              </span>
+              <span className="val">{moeda(f.saldo)}<small>saldo</small></span>
+            </button>
+          ))}
+        </Cartao>
+      )}
     </div>
   )
 }

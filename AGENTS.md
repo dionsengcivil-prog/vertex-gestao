@@ -75,6 +75,7 @@ Ainda não publicado. O padrão combinado: a pessoa diz "sobe pro GitHub", o age
 - **O que se grava vale só até recarregar a página.** `dados.js` trabalha numa cópia em memória dos dados de exemplo; não há banco ainda. Foto anexada também some ao recarregar.
 - **A permissão é conferida em dois lugares, de propósito:** a tela esconde o botão (`pode.*`) e `dados.js` recusa a gravação (`negado(...)`). Ao criar uma gravação nova, faça os dois; só esconder o botão não protege nada quando o banco entrar.
 - **Mudança de status passa por `lib/fluxos.js`** (avanço, diário, medição). Não mude `status` direto numa tela nem em `dados.js` sem perguntar à transição.
+- **"Seu perfil não pode fazer isso." logo depois de editar `mockData.js` ou `dados.js`, só no `npm run dev`:** o recarregamento a quente zera o usuário guardado em `dados.js`. Recarregue a página e entre de novo.
 - **Tela em branco logo depois de editar um arquivo, só no `npm run dev`:** neste Windows o servidor de desenvolvimento às vezes serve a versão anterior de um arquivo editado duas vezes em seguida (aparece como "X is not defined" no console, com o `npm run check` verde). Reinicie o servidor antes de procurar defeito no código.
 - **Cores:** vêm da logo da empresa (identidade "Azul Vertex"), todas como variáveis no topo de `src/index.css`. Não escreva cor solta em tela nem em componente. A logo branca (`public/logo.png`) só funciona sobre o marinho; a colorida está guardada em `design/logo-cor.png`, fora do app.
 - **Visual:** fonte Barlow e Barlow Condensed, guardadas em `src/fonts` (o app não depende de internet para a fonte). Só existem os pesos 400, 600 e 700; pedir outro peso no CSS faz o navegador inventar um negrito falso. Status sempre com ícone + texto (`Tag`), nunca só cor.
@@ -210,7 +211,7 @@ Depois de cada rodada, uma resposta curta:
 Em português simples, sem jargão. Se precisar de uma decisão minha, pergunte uma coisa de cada
 vez, com a sua recomendação.
 
-## Onde paramos (atualizado em 16/11/2026)
+## Onde paramos (atualizado em 29/11/2026)
 
 Esta seção é a passagem de bastão entre conversas. Ao retomar, leia, confira com `git log` e `npm run check`, e reescreva-a no fim da conversa seguinte.
 
@@ -219,29 +220,29 @@ Esta seção é a passagem de bastão entre conversas. Ao retomar, leia, confira
 - **Plano e PRDs:** `PLANO-DO-PROJETO.md`, `PRD-FRONTEND.md` e `PRD-BACKEND.md`, com 13 módulos em duas ondas.
 - **Onda 1 construída e gravando em memória:** Painel, Avanço, Pavimento, Programação, Diário, Medição (contratos e medições), Estrutura (inclui abrir obra nova) e Usuários. Entrada de mentira por perfil; oito perfis com menus próprios; seletor de obra com duas obras de exemplo.
 - **Identidade:** Azul Vertex (cores da logo), fonte Barlow, logo no menu e no cabeçalho. Nome do app: VERTEX - Gestão de Obras.
-- **Notas e almoxarifado (primeiro módulo da Onda 2):** telas Notas e Nota, com lançar, itens, aguardando material, conferência do almoxarife, divergência e validação. 37 testes automáticos.
+- **Notas e almoxarifado (primeiro módulo da Onda 2):** telas Notas e Nota, com lançar, editar cabeçalho, itens, aguardando material, conferência do almoxarife, divergência e validação. 60 testes automáticos.
+- **Revisão de Notas corrigida em 29/11:** a regra das telas foi para `lib/fluxos.js` (`acoesDaNota`, `ordenarNotas`, `tomDaNota`, `STATUS_DA_NOTA`, `itemDivergente`); cabeçalho editável antes da conferência (`editarNota`); nota sem item não vai para Aguardando material; testes de gerente e planejador.
+- **Decisão do dono (29/11): só o almoxarife confere recebimento**, o gerente não. Plano e código batem, e o dono aprovou na tela. Por isso a obra CM-02 ganhou o almoxarife de exemplo (`p5`) em `membros`.
+- **Estoque e apropriação (29/11, aprovado pelo dono: 13 de 13):** tela Estoque (abas Saldo e Apropriação), tela Insumo (histórico), Nova saída (Saída, Transferência, Estorno), Novo insumo; validar nota cria as Entradas. Regra em `lib/estoque.js`, 48 testes em `tests/estoque.mjs`. Administrativo ganhou Estoque no menu (segue a matriz).
+- **Orçamento e Financeiro (29/11, aprovado pelo dono na rodada 3):** tela Orçamento (só gerente: nova linha, editar, excluir, importar CSV que **substitui** o orçamento da obra), tela Financeiro (por fase e torre, Este mês, por empreiteiro; administrativo vê só notas), bloco 4 do Painel, "previsto" e desvio na Apropriação do Estoque (só a quantidade chega ao Estoque, nunca o valor). Regra em `lib/financeiro.js`, testes em `tests/financeiro.mjs`. Decisões: nota não tem torre e fica em "Fase inteira e notas"; a medição aprovada se divide entre torres na proporção do contratado; "Este mês" só muda o incorrido; diretoria vê custo no módulo 11, não no Financeiro.
+- **Lista do Diário melhorada (29/11, aprovada na rodada 3):** clima em etiquetas, serviços do dia, ocorrência e as 4 fotos mais novas em miniatura.
 - **GitHub:** repositório privado `dionsengcivil-prog/vertex-gestao`, ramo `main`. Autor dos envios: o e-mail da conta do GitHub do dono, configurado só neste repositório.
 - **Cópia de segurança de 15/11/2026** em `C:\Projetos\copias-de-seguranca\`, com `COMO-RESTAURAR.txt` ao lado.
-- **Página de testes:** "Testes do VERTEX - Gestão de Obras", publicada em https://claude.ai/artifact/Fs6Z7EjjCYYFcUUe3LT4EK (privada do dono). As marcas ficam no banco da página: coleção `itens`, documento `rodada/atual`. Itens aprovados saem da página e viram linha em `docs/DIARIO.md`.
+- **Página de testes:** "Testes do VERTEX - Gestão de Obras", publicada em https://claude.ai/artifact/Fs6Z7EjjCYYFcUUe3LT4EK (privada do dono). As marcas ficam no banco da página: coleção `itens`, documento `rodada/atual`. Itens aprovados saem da página e viram linha em `docs/DIARIO.md`. O campo `ordem` aceita decimal, para encaixar item novo no meio.
 
 ### Pela metade
 
-- **Rodada 1 de testes (Notas):** 1 de 13 itens aprovado pelo dono. Faltam 12 na página, de `n02` a `n13`. O dono escreveu "Funcionou" no chat, mas só o item da lista estava marcado.
-- **Revisão de código de Notas feita em 16/11, nada corrigido ainda.** O dono pediu só o relatório. Achados que pedem decisão ou conserto:
-  - **Gerente não confere recebimento.** O plano (matriz, linha "Conferir recebimento") diz que não; a proposta aprovada pelo dono dizia "gerente faz tudo". O código segue a matriz. Precisa de decisão do dono. Efeito colateral: na obra CM-02 só há gerente e planejador, então a nota de exemplo de lá nunca sai de Lançada.
-  - **Nota pode ficar sem item.** O PRD pede pelo menos um; o código só cobra isso na conferência.
-  - **Cabeçalho da nota não se edita** depois de criada (fornecedor, número, data, fase, anexo).
-  - **Regra de negócio dentro das telas de nota**, contra a seção "Onde o código novo vai": lista de status e `tomDaNota` em `screens/notas.jsx`; quando conferir, quais botões aparecem e o que é item divergente em `screens/nota.jsx`; a ordenação da lista. Devem ir para `lib/fluxos.js`.
-  - **Testes de nota não cobrem o gerente** nem o planejador sem botões.
-- **Cronograma de suprimentos:** está no plano (módulo 13) e no PRD-FRONTEND (tela Suprimentos). Falta a tabela `suprimentos` no `PRD-BACKEND.md`. Nada construído.
-- **Combinados de Notas ainda não feitos:** validar não dá entrada no estoque (vem com o Estoque); anexo só em foto, sem PDF; Financeiro de notas do administrativo.
+- **Página de testes:** rodadas 3 e 4 fecharam em 29/11 (no `docs/DIARIO.md`); nada a testar agora.
+- **Nada de 29/11 está no git nem no GitHub** (correções de Notas, Estoque, Orçamento e Financeiro, lista do Diário, Suprimentos). Tocam em `src/lib/dados.js` e no fluxo de dinheiro: rodar `/code-review` antes de subir.
+- **Cronograma de suprimentos (29/11, aprovado pelo dono: 14 de 14):** telas Suprimentos e Suprimento, menu de 6 perfis, regra em `lib/suprimentos.js`, 59 testes em `tests/suprimentos.mjs`. O pedido do dono chegou como "Materiais (Kanban)" de um modelo do professor; decidiu-se seguir o plano (lista com cinco datas, sem Kanban) e só aproveitar do modelo os contadores, os dias na etapa e o lead time. A conferência do que chegou continua em Notas. A tabela `suprimentos` foi escrita no `PRD-BACKEND.md`.
+- **Combinado de Notas ainda não feito:** anexo só em foto, sem PDF.
 - **Nome do dono:** o plano não traz; na seção do checklist está "o dono do projeto, gerente de obras".
 
 ### Próximo passo
 
-1. Perguntar ao dono se o gerente confere recebimento, e alinhar plano e código com a resposta.
-2. Corrigir os achados da revisão de Notas, rodar `npm run check`, atualizar os itens da página de testes e pedir ao dono para terminar a rodada 1.
-3. Depois, seguir a Onda 2 na ordem em que um depende do outro: Estoque e apropriação (que liga a nota validada à entrada), Orçamento e Financeiro, Solicitações, Cronograma de suprimentos, resumos da Diretoria e do Cliente.
+1. Rodadas 1 a 4 fecharam em 29/11 (no `docs/DIARIO.md`). O projeto Supabase ainda não foi criado: o conector está ligado, mas o dono disse "não agora".
+2. Revisão de código de tudo de 29/11; subir pro GitHub quando o dono pedir.
+3. Depois, seguir a Onda 2: Solicitações, resumos da Diretoria e do Cliente.
 4. Só com a Onda 1 testada pelo dono: etapa do banco (Supabase) da skill `criar-app-v3`, seguindo a tabela "Quando o banco de dados entra" do checklist acima.
 
 ### Para quem retoma

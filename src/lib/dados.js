@@ -11,7 +11,10 @@
 // miolo de cada função; os nomes e o formato { data, erro } não mudam.
 import * as mock from './mockData.js'
 import { pode } from './perfis.js'
-import { valorDaMedicao } from './medicao.js'
+import { resumoDoContrato, valorDaMedicao } from './medicao.js'
+import { previstoDeInsumos, resumoDeNotas, resumoFinanceiro, validarLinhaDoOrcamento } from './financeiro.js'
+import { entradasDaNota, validarMovimento } from './estoque.js'
+import { CAMPOS_SEMPRE_EDITAVEIS, etapaDoSuprimento, validarChegada, validarPedido, validarSuprimento } from './suprimentos.js'
 import {
   avancoEditavel, diarioEditavel, medicaoEditavel, podeEntrarNaMedicao, transicaoDaMedicao,
   transicaoDoAvanco, transicaoDoDiario, validarAtividade, validarAvanco, validarCiclo, validarObra,
@@ -45,6 +48,9 @@ const t = {
   insumos: copiar(mock.mockInsumos),
   notas: copiar(mock.mockNotas),
   nota_itens: copiar(mock.mockNotaItens),
+  movimentos_estoque: copiar(mock.mockMovimentosEstoque),
+  orcamentos: copiar(mock.mockOrcamentos),
+  suprimentos: copiar(mock.mockSuprimentos),
 }
 
 let obraAtual = null
@@ -127,6 +133,8 @@ export function carregarPainel() {
     restricoes: copiar(daObra(t.restricoes).filter((r) => r.status === 'Aberta')),
     diarios: copiar(daObra(t.diarios)),
     efetivos: copiar(daObra(t.diario_efetivos)),
+    // Bloco 4 só para quem vê a saúde financeira.
+    financeiro: usuario && pode.verFinanceiro(usuario.role) ? resumoDaObra() : null,
   })
 }
 
@@ -248,12 +256,19 @@ export function removerRestricao(restricaoId) {
 export function listarDiarios() {
   const efetivos = daObra(t.diario_efetivos)
   const fotos = daObra(t.fotos)
+  const servicos = daObra(t.diario_servicos)
   const lista = daObra(t.diarios)
-    .map((d) => ({
-      ...d,
-      efetivo_total: efetivos.filter((e) => e.diario_id === d.id).reduce((s, e) => s + e.quantidade, 0),
-      total_fotos: fotos.filter((f) => f.diario_id === d.id).length,
-    }))
+    .map((d) => {
+      const doDia = fotos.filter((f) => f.diario_id === d.id)
+      return {
+        ...d,
+        efetivo_total: efetivos.filter((e) => e.diario_id === d.id).reduce((s, e) => s + e.quantidade, 0),
+        total_fotos: doDia.length,
+        // Para a lista: as 4 fotos mais novas e os serviços do dia, sem carregar o diário inteiro.
+        miniaturas: copiar(doDia.slice(-4).reverse()),
+        servicos: copiar(servicos.filter((s) => s.diario_id === d.id)),
+      }
+    })
     .sort((a, b) => (a.data < b.data ? 1 : -1))
   return resposta(lista)
 }
@@ -577,22 +592,45 @@ function acharOuCriar(lista, prefixo, id, nomeNovo, extra = {}) {
   return daObra(lista).find((x) => x.nome.toLowerCase() === nome.toLowerCase()) || inserir(lista, prefixo, { nome, ...extra })
 }
 
-export function salvarNota({ fornecedor_id, novo_fornecedor, numero, data_emissao, fase_id, anexo_url }) {
+// Confere o cabeçalho (na criação e na edição) e devolve os campos prontos para gravar.
+// `notaId` é a própria nota, que não conta como duplicada de si mesma.
+function cabecalhoDaNota({ fornecedor_id, novo_fornecedor, numero, data_emissao, fase_id, anexo_url }, notaId = null) {
+  if (!achar(t.fases, fase_id)) return { erro: 'Fase não encontrada nesta obra.' }
+  if (!(numero || '').trim()) return { erro: 'Informe o número da nota.' }
+  if (!data_emissao) return { erro: 'Informe a data de emissão.' }
+  if (data_emissao > hoje()) return { erro: 'A data de emissão não pode ser no futuro.' }
+  if (!fornecedor_id && !(novo_fornecedor || '').trim()) return { erro: 'Escolha um fornecedor da lista ou escreva o nome de um novo.' }
+  if (fornecedor_id && !achar(t.fornecedores, fornecedor_id)) return { erro: 'Fornecedor não encontrado nesta obra.' }
+  const nomeNovo = (novo_fornecedor || '').trim().toLowerCase()
+  const existente = fornecedor_id || daObra(t.fornecedores).find((f) => f.nome.toLowerCase() === nomeNovo)?.id
+  if (existente && daObra(t.notas).some((n) => n.id !== notaId && n.fornecedor_id === existente && n.numero === numero.trim())) {
+    return { erro: 'Esta nota já foi lançada: mesmo fornecedor e mesmo número.' }
+  }
+  // Só cria o fornecedor novo depois de tudo conferido, para não sobrar fornecedor de nota recusada.
+  const fornecedor = acharOuCriar(t.fornecedores, 'fo', fornecedor_id, novo_fornecedor, { cnpj: null })
+  return { campos: { fase_id, fornecedor_id: fornecedor.id, numero: numero.trim(), data_emissao, anexo_url: vazio(anexo_url) } }
+}
+
+export function salvarNota(valores) {
   const sem = negado(pode.lancarNota)
   if (sem) return falha(sem)
-  if (!achar(t.fases, fase_id)) return falha('Fase não encontrada nesta obra.')
-  if (data_emissao > hoje()) return falha('A data de emissão não pode ser no futuro.')
-  if (!fornecedor_id && !(novo_fornecedor || '').trim()) return falha('Escolha um fornecedor da lista ou escreva o nome de um novo.')
-  const fornecedor = acharOuCriar(t.fornecedores, 'fo', fornecedor_id, novo_fornecedor, { cnpj: null })
-  if (!fornecedor) return falha('Fornecedor não encontrado nesta obra.')
-  if (daObra(t.notas).some((n) => n.fornecedor_id === fornecedor.id && n.numero === numero.trim())) {
-    return falha('Esta nota já foi lançada: mesmo fornecedor e mesmo número.')
-  }
+  const { campos, erro } = cabecalhoDaNota(valores)
+  if (erro) return falha(erro)
   return resposta(inserir(t.notas, 'n', {
-    fase_id, fornecedor_id: fornecedor.id, numero: numero.trim(), data_emissao, valor_total: 0, anexo_url: vazio(anexo_url),
+    ...campos, valor_total: 0,
     status: 'Lançada', observacao_conferencia: null, lancada_por_id: usuario.id,
     conferida_por_id: null, conferida_em: null, validada_por_id: null, validada_em: null,
   }))
+}
+
+// Fornecedor, número, data, fase e foto: só antes da conferência, como os itens.
+export function editarNota(notaId, valores) {
+  const { nota, erro: fechada } = notaAberta(notaId)
+  if (fechada) return falha(fechada)
+  const { campos, erro } = cabecalhoDaNota(valores, notaId)
+  if (erro) return falha(erro)
+  Object.assign(nota, campos)
+  return resposta({ ...nota })
 }
 
 // Acha a nota e confere se os itens ainda podem mudar (antes da conferência).
@@ -651,10 +689,282 @@ export function mudarStatusDaNota(notaId, acao) {
   if (sem) return falha(sem)
   const nota = achar(t.notas, notaId)
   if (!nota) return falha('Nota não encontrada nesta obra.')
-  const { status, erro } = transicaoDaNota(nota, acao)
+  const { status, erro } = transicaoDaNota(nota, acao, itensDaNota(notaId).length)
   if (erro) return falha(erro)
+  // Validar põe cada item recebido no estoque. Tudo é montado antes de gravar,
+  // para nunca ficar uma entrada sem a outra.
+  const entradas = status === 'Validada' ? entradasDaNota(nota, itensDaNota(notaId)) : []
   nota.status = status
-  // shortcut: validar ainda não gera a entrada no estoque; fazer junto com o módulo Estoque.
   if (status === 'Validada') Object.assign(nota, { validada_por_id: usuario.id, validada_em: hoje() })
+  for (const e of entradas) {
+    inserir(t.movimentos_estoque, 'me', { ...e, data: hoje(), torre_id: null, pavimento_id: null, fase_origem_id: null, observacao: null, lancado_por_id: usuario.id })
+  }
   return resposta({ ...nota })
+}
+
+// ---------- Estoque e apropriação (só quantidade, nenhum valor) ----------
+
+export function carregarEstoque() {
+  const sem = negado(pode.verEstoque)
+  if (sem) return falha(sem)
+  return resposta({
+    insumos: copiar(daObra(t.insumos)).sort((a, b) => a.nome.localeCompare(b.nome)),
+    movimentos: copiar(daObra(t.movimentos_estoque)),
+    // Só a quantidade prevista: o valor do orçamento nunca chega ao Estoque.
+    previstos: previstoDeInsumos(daObra(t.orcamentos)),
+  })
+}
+
+export function salvarInsumo({ nome, unidade }) {
+  const sem = negado(pode.criarInsumo)
+  if (sem) return falha(sem)
+  const limpo = (nome || '').trim()
+  if (!limpo || !(unidade || '').trim()) return falha('Informe o nome e a unidade do insumo.')
+  if (daObra(t.insumos).some((i) => i.nome.toLowerCase() === limpo.toLowerCase())) return falha('Já existe um insumo com este nome.')
+  return resposta({ ...inserir(t.insumos, 'in', { nome: limpo, unidade: unidade.trim() }) })
+}
+
+// Saída, Transferência ou Estorno. Movimento não se edita nem se apaga.
+export function salvarMovimento({ tipo, insumo_id, quantidade, fase_id, torre_id, pavimento_id, fase_origem_id, data, observacao }) {
+  const sem = negado(pode.lancarSaida)
+  if (sem) return falha(sem)
+  const mov = {
+    tipo, insumo_id, quantidade, fase_id, data,
+    torre_id: vazio(torre_id), pavimento_id: vazio(pavimento_id), fase_origem_id: tipo === 'Transferência' ? vazio(fase_origem_id) : null,
+    observacao: vazio((observacao || '').trim()),
+  }
+  const erro = validarMovimento(mov, daObra(t.movimentos_estoque))
+  if (erro) return falha(erro)
+  // Tudo o que vem de lista precisa ser desta obra.
+  if (!achar(t.insumos, insumo_id) || !achar(t.fases, fase_id)) return falha('Insumo ou fase não encontrado nesta obra.')
+  if (mov.fase_origem_id && !achar(t.fases, mov.fase_origem_id)) return falha('Fase de origem não encontrada nesta obra.')
+  const torre = mov.torre_id && achar(t.torres, mov.torre_id)
+  if (mov.torre_id && (!torre || torre.fase_id !== fase_id)) return falha('Esta torre não é da fase de destino.')
+  const pavimento = mov.pavimento_id && achar(t.pavimentos, mov.pavimento_id)
+  if (mov.pavimento_id && (!pavimento || pavimento.torre_id !== mov.torre_id)) return falha('Este pavimento não é da torre escolhida.')
+  if (data > hoje()) return falha('A data não pode ser no futuro.')
+  return resposta({ ...inserir(t.movimentos_estoque, 'me', { ...mov, quantidade: Number(quantidade), nota_item_id: null, lancado_por_id: usuario.id }) })
+}
+
+
+// ---------- Orçamento e Financeiro (tem valor) ----------
+
+const ordemDaFase = (faseId) => daObra(t.fases).find((f) => f.id === faseId)?.ordem ?? 99
+
+export function carregarOrcamento() {
+  const sem = negado(pode.editarOrcamento)
+  if (sem) return falha(sem)
+  return resposta({
+    linhas: copiar(daObra(t.orcamentos)).sort((a, b) => ordemDaFase(a.fase_id) - ordemDaFase(b.fase_id)),
+    insumos: copiar(daObra(t.insumos)).sort((a, b) => a.nome.localeCompare(b.nome)),
+  })
+}
+
+// Confere a linha e que fase, torre e insumo são desta obra. Devolve os campos prontos.
+function linhaDoOrcamento({ fase_id, torre_id, categoria, insumo_id, quantidade_prevista, valor_previsto }) {
+  const linha = {
+    fase_id, torre_id: vazio(torre_id), categoria, insumo_id: categoria === 'Material' ? vazio(insumo_id) : null,
+    quantidade_prevista: vazio(quantidade_prevista) == null ? null : Number(quantidade_prevista), valor_previsto: Number(valor_previsto),
+  }
+  const erro = validarLinhaDoOrcamento(linha)
+  if (erro) return { erro }
+  if (!achar(t.fases, linha.fase_id)) return { erro: 'Fase não encontrada nesta obra.' }
+  const torre = linha.torre_id && achar(t.torres, linha.torre_id)
+  if (linha.torre_id && (!torre || torre.fase_id !== linha.fase_id)) return { erro: 'Esta torre não é da fase escolhida.' }
+  if (linha.insumo_id && !achar(t.insumos, linha.insumo_id)) return { erro: 'Insumo não encontrado nesta obra.' }
+  return { linha }
+}
+
+export function salvarLinhaDoOrcamento({ id, ...valores }) {
+  const sem = negado(pode.editarOrcamento)
+  if (sem) return falha(sem)
+  const { linha, erro } = linhaDoOrcamento(valores)
+  if (erro) return falha(erro)
+  if (id) {
+    const existente = achar(t.orcamentos, id)
+    if (!existente) return falha('Linha não encontrada nesta obra.')
+    return resposta({ ...Object.assign(existente, linha) })
+  }
+  return resposta({ ...inserir(t.orcamentos, 'or', linha) })
+}
+
+export function excluirLinhaDoOrcamento(id) {
+  const sem = negado(pode.editarOrcamento)
+  if (sem) return falha(sem)
+  if (!achar(t.orcamentos, id)) return falha('Linha não encontrada nesta obra.')
+  remover(t.orcamentos, id)
+  return resposta(true)
+}
+
+// A planilha é o espelho do orçamento: importar SUBSTITUI todas as linhas da obra,
+// para que importar de novo não duplique nada. Ou entra tudo, ou nada.
+export function importarOrcamento(linhas) {
+  const sem = negado(pode.editarOrcamento)
+  if (sem) return falha(sem)
+  if (!linhas?.length) return falha('A planilha não tem linhas para importar.')
+  const prontas = []
+  for (const [n, valores] of linhas.entries()) {
+    const { linha, erro } = linhaDoOrcamento(valores)
+    if (erro) return falha(`Linha ${n + 2}: ${erro}`)
+    prontas.push(linha)
+  }
+  for (const antiga of daObra(t.orcamentos)) remover(t.orcamentos, antiga.id)
+  for (const linha of prontas) inserir(t.orcamentos, 'or', linha)
+  return resposta({ importadas: prontas.length })
+}
+
+function resumoDaObra(desde = null) {
+  return resumoFinanceiro({
+    fases: copiar(daObra(t.fases)).sort((a, b) => a.ordem - b.ordem),
+    torres: copiar(daObra(t.torres)).sort((a, b) => a.ordem - b.ordem),
+    orcamentos: daObra(t.orcamentos), contratos: daObra(t.contratos), itens: daObra(t.contrato_itens),
+    medicoes: daObra(t.medicoes), notas: daObra(t.notas), desde,
+  })
+}
+
+// Gerente e planejador: tudo. Administrativo: só os totais de notas por fase;
+// nada de receita, contrato ou medição sai daqui para ele.
+export function carregarFinanceiro(desde = null) {
+  if (usuario && pode.verFinanceiro(usuario.role)) {
+    const contratos = daObra(t.contratos)
+    const itens = daObra(t.contrato_itens)
+    return resposta({
+      completo: true,
+      fases: resumoDaObra(desde),
+      temOrcamento: daObra(t.orcamentos).length > 0,
+      porEmpreiteiro: contratos.map((c) => ({
+        contrato_id: c.id, numero: c.numero, empreiteiro_id: c.empreiteiro_id, status: c.status,
+        ...resumoDoContrato(c, itens, daObra(t.medicoes), daObra(t.avancos), contratos),
+      })),
+    })
+  }
+  const sem = negado(pode.verFinanceiroDeNotas)
+  if (sem) return falha(sem)
+  return resposta({
+    completo: false,
+    fases: resumoDeNotas({ fases: copiar(daObra(t.fases)).sort((a, b) => a.ordem - b.ordem), notas: daObra(t.notas), desde }),
+  })
+}
+
+// ---------- Cronograma de suprimentos (data e quantidade, nenhum valor) ----------
+
+export function carregarSuprimentos() {
+  const sem = negado(pode.verSuprimentos)
+  if (sem) return falha(sem)
+  return resposta({
+    suprimentos: copiar(daObra(t.suprimentos)),
+    insumos: copiar(daObra(t.insumos)).sort((a, b) => a.nome.localeCompare(b.nome)),
+    // Só o nome: o cronograma não carrega nada de nota nem de preço.
+    fornecedores: daObra(t.fornecedores).map((f) => ({ id: f.id, nome: f.nome })).sort((a, b) => a.nome.localeCompare(b.nome)),
+  })
+}
+
+// Monta a linha a partir do formulário e confere que fase, torre, pavimento e
+// insumo são desta obra. O insumo novo só é criado depois de tudo conferido.
+function linhaDoSuprimento(v) {
+  const doInsumo = v.tipo === 'Insumo por torre'
+  const novoInsumo = doInsumo && !v.insumo_id ? (v.novo_insumo || '').trim() : ''
+  const linha = {
+    tipo: v.tipo,
+    insumo_id: doInsumo ? vazio(v.insumo_id) : null,
+    quantidade: doInsumo && vazio(v.quantidade) != null ? Number(v.quantidade) : null,
+    descricao: doInsumo ? null : vazio((v.descricao || '').trim()),
+    fase_id: vazio(v.fase_id), torre_id: vazio(v.torre_id), pavimento_id: vazio(v.pavimento_id),
+    data_necessidade: vazio(v.data_necessidade),
+    prazo_entrega_dias: vazio(v.prazo_entrega_dias) == null ? null : Number(v.prazo_entrega_dias),
+    observacao: vazio((v.observacao || '').trim()),
+  }
+  if (novoInsumo && !(v.unidade || '').trim()) return { erro: 'Informe a unidade do insumo novo (kg, saco, m³, un…).' }
+  const erro = validarSuprimento({ ...linha, insumo_id: linha.insumo_id || (novoInsumo ? 'novo' : null) })
+  if (erro) return { erro }
+  if (!achar(t.fases, linha.fase_id)) return { erro: 'Fase não encontrada nesta obra.' }
+  const torre = linha.torre_id && achar(t.torres, linha.torre_id)
+  if (linha.torre_id && (!torre || torre.fase_id !== linha.fase_id)) return { erro: 'Esta torre não é da fase escolhida.' }
+  const pavimento = linha.pavimento_id && achar(t.pavimentos, linha.pavimento_id)
+  if (linha.pavimento_id && (!pavimento || pavimento.torre_id !== linha.torre_id)) return { erro: 'Este pavimento não é da torre escolhida.' }
+  if (linha.insumo_id && !achar(t.insumos, linha.insumo_id)) return { erro: 'Insumo não encontrado nesta obra.' }
+  if (novoInsumo) linha.insumo_id = acharOuCriar(t.insumos, 'in', null, novoInsumo, { unidade: v.unidade.trim() }).id
+  return { linha }
+}
+
+// Sem id cria (entra como A pedir); com id edita. Depois de Pedido feito, só
+// necessidade, prazo e observação mudam; linha Entregue não muda.
+export function salvarSuprimento({ id, ...valores }) {
+  const sem = negado(pode.planejarSuprimento)
+  if (sem) return falha(sem)
+  if (!id) {
+    const { linha, erro } = linhaDoSuprimento(valores)
+    if (erro) return falha(erro)
+    return resposta({ ...inserir(t.suprimentos, 'su', {
+      ...linha, fornecedor_id: null, data_pedido: null, data_prometida: null, data_chegada: null, observacao_chegada: null,
+      criado_por_id: usuario.id, criado_em: hoje(), pedido_por_id: null, chegada_por_id: null,
+    }) })
+  }
+  const existente = achar(t.suprimentos, id)
+  if (!existente) return falha('Suprimento não encontrado nesta obra.')
+  const etapa = etapaDoSuprimento(existente)
+  if (etapa === 'Entregue') return falha('Este suprimento já chegou. Desfaça a chegada para corrigir.')
+  const pedido = etapa === 'Pedido feito'
+  const base = pedido
+    ? { ...existente, ...Object.fromEntries(CAMPOS_SEMPRE_EDITAVEIS.map((c) => [c, valores[c]])) }
+    : valores
+  const { linha, erro } = linhaDoSuprimento(base)
+  if (erro) return falha(erro)
+  return resposta({ ...Object.assign(existente, linha) })
+}
+
+export function excluirSuprimento(id) {
+  const sem = negado(pode.planejarSuprimento)
+  if (sem) return falha(sem)
+  const existente = achar(t.suprimentos, id)
+  if (!existente) return falha('Suprimento não encontrado nesta obra.')
+  if (etapaDoSuprimento(existente) !== 'A pedir') return falha('Só se exclui suprimento ainda a pedir. Desfaça o pedido antes.')
+  remover(t.suprimentos, id)
+  return resposta(true)
+}
+
+export function registrarPedido(id, { fornecedor_id, novo_fornecedor, data_pedido, data_prometida }) {
+  const sem = negado(pode.registrarPedido)
+  if (sem) return falha(sem)
+  const s = achar(t.suprimentos, id)
+  if (!s) return falha('Suprimento não encontrado nesta obra.')
+  const erro = validarPedido(s, { data_pedido, data_prometida }, hoje())
+  if (erro) return falha(erro)
+  if (!fornecedor_id && !(novo_fornecedor || '').trim()) return falha('Escolha um fornecedor da lista ou escreva o nome de um novo.')
+  const fornecedor = acharOuCriar(t.fornecedores, 'fo', fornecedor_id, novo_fornecedor, { cnpj: null })
+  if (!fornecedor) return falha('Fornecedor não encontrado nesta obra.')
+  Object.assign(s, { fornecedor_id: fornecedor.id, data_pedido, data_prometida, pedido_por_id: usuario.id })
+  return resposta({ ...s })
+}
+
+// Volta para A pedir, para corrigir pedido registrado por engano.
+export function desfazerPedido(id) {
+  const sem = negado(pode.registrarPedido)
+  if (sem) return falha(sem)
+  const s = achar(t.suprimentos, id)
+  if (!s) return falha('Suprimento não encontrado nesta obra.')
+  if (etapaDoSuprimento(s) !== 'Pedido feito') return falha('Só se desfaz o pedido de linha com pedido feito e sem chegada.')
+  Object.assign(s, { fornecedor_id: null, data_pedido: null, data_prometida: null, pedido_por_id: null })
+  return resposta({ ...s })
+}
+
+export function registrarChegada(id, { data_chegada, observacao }) {
+  const sem = negado(pode.registrarChegada)
+  if (sem) return falha(sem)
+  const s = achar(t.suprimentos, id)
+  if (!s) return falha('Suprimento não encontrado nesta obra.')
+  const erro = validarChegada(s, { data_chegada }, hoje())
+  if (erro) return falha(erro)
+  Object.assign(s, { data_chegada, observacao_chegada: vazio((observacao || '').trim()), chegada_por_id: usuario.id })
+  return resposta({ ...s })
+}
+
+export function desfazerChegada(id) {
+  const sem = negado(pode.registrarChegada)
+  if (sem) return falha(sem)
+  const s = achar(t.suprimentos, id)
+  if (!s) return falha('Suprimento não encontrado nesta obra.')
+  if (etapaDoSuprimento(s) !== 'Entregue') return falha('Este suprimento ainda não chegou.')
+  Object.assign(s, { data_chegada: null, observacao_chegada: null, chegada_por_id: null })
+  return resposta({ ...s })
 }

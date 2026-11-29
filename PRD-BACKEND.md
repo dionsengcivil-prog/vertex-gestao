@@ -388,7 +388,7 @@ Para que serve: toda entrada e saída de insumo, com destino. Base da apropriaç
 | quantidade | numeric(14,3) | sim | maior que zero |
 | data | date | sim | |
 | fase_id | uuid | sim | fase de destino |
-| torre_id | uuid | não | obrigatória em `Saída` |
+| torre_id | uuid | não | obrigatória em `Saída` e `Estorno` |
 | pavimento_id | uuid | não | |
 | fase_origem_id | uuid | não | obrigatória em `Transferência` |
 | nota_item_id | uuid | não | preenchido em `Entrada` vinda de nota |
@@ -396,7 +396,7 @@ Para que serve: toda entrada e saída de insumo, com destino. Base da apropriaç
 | lancado_por_id | uuid | sim | |
 
 **Índices úteis:** `insumo_id`, `torre_id`, `fase_id`, `data`.
-**Regra de negócio:** movimento não se edita nem se apaga; corrige-se com `Estorno`. Saldo = Entradas − Saídas + Estornos. Saída não pode deixar o saldo negativo.
+**Regra de negócio:** movimento não se edita nem se apaga; corrige-se com `Estorno`. Saldo = Entradas − Saídas + Estornos. Saída não pode deixar o saldo negativo. Estorno não passa do que saiu daquele insumo para aquela torre.
 
 ## Tabela `orcamentos`
 
@@ -411,6 +411,36 @@ Para que serve: o previsto, vindo da planilha de orçamento (espelho do ERP UAU)
 | insumo_id | uuid | não | só em `Material` |
 | quantidade_prevista | numeric(14,3) | não | |
 | valor_previsto | numeric(14,2) | sim | |
+
+## Tabela `suprimentos`
+
+Para que serve: o cronograma de suprimentos (módulo 13), o que precisa chegar, para onde e até quando. Sem valor. A etapa e a situação não são colunas: saem das datas, pela regra da tela Suprimentos no PRD-FRONTEND.
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| obra_id | uuid | sim | |
+| tipo | text | sim | CHECK: `Insumo por torre`, `Pacote de compra` |
+| insumo_id | uuid | não | obrigatório em `Insumo por torre` |
+| quantidade | numeric(14,3) | não | obrigatória e maior que zero em `Insumo por torre` |
+| descricao | text | não | obrigatória em `Pacote de compra` |
+| fase_id | uuid | sim | |
+| torre_id | uuid | não | obrigatória em `Insumo por torre`; em `Pacote de compra`, vazio = a fase inteira |
+| pavimento_id | uuid | não | da torre escolhida |
+| data_necessidade | date | sim | |
+| prazo_entrega_dias | integer | sim | zero ou mais |
+| fornecedor_id | uuid | não | preenchido ao registrar o pedido |
+| data_pedido | date | não | não pode ser no futuro |
+| data_prometida | date | não | obrigatória com `data_pedido`; não antes dela |
+| data_chegada | date | não | só com `data_pedido`; não antes dela nem no futuro |
+| observacao | text | não | |
+| observacao_chegada | text | não | ex.: chegou parcial |
+| criado_por_id | uuid | sim | |
+| criado_em | date | sim | padrão hoje; base de "há N dias A pedir" |
+| pedido_por_id | uuid | não | quem registrou o pedido |
+| chegada_por_id | uuid | não | quem registrou a chegada |
+
+**Índices úteis:** `fase_id`, `torre_id`, `data_necessidade`.
+**Regra de negócio:** depois do pedido, só `data_necessidade`, `prazo_entrega_dias` e `observacao` mudam; linha entregue não muda. Desfazer pedido ou chegada limpa as colunas daquela etapa. Só se apaga linha sem pedido.
 
 ## Tabela `solicitacoes`
 
@@ -542,6 +572,13 @@ Vale para todas: a pessoa só alcança linhas das obras em que está em `membros
 ### `orcamentos`
 - **Ver:** gerente, planejador, diretoria.
 - **Criar / Editar / Apagar:** gerente.
+- **Sem login:** nada.
+
+### `suprimentos`
+- **Ver:** gerente, planejador, assistente, administrativo, almoxarife, mestre.
+- **Criar / Editar / Apagar:** gerente, planejador (apagar só sem pedido).
+- **Registrar ou desfazer pedido** (`fornecedor_id`, `data_pedido`, `data_prometida`): gerente, planejador, administrativo.
+- **Registrar ou desfazer chegada** (`data_chegada`, `observacao_chegada`): gerente, planejador, almoxarife.
 - **Sem login:** nada.
 
 ### `solicitacoes`

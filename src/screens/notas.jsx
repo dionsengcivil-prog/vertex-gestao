@@ -5,11 +5,18 @@ import { useDados } from '../lib/useDados.js'
 import { pode } from '../lib/perfis.js'
 import { dataBR, diasEntre } from '../lib/datas.js'
 import { moeda } from '../lib/formato.js'
+import { ordenarNotas, STATUS_DA_NOTA, tomDaNota } from '../lib/fluxos.js'
 import { Cartao, Chips, Estado, Formulario, Tag, Vazio } from '../components/index.jsx'
 
-export const tomDaNota = (status) => ({ 'Validada': 'ok', 'Recebida conferida': 'info', 'Divergente': 'bad', 'Aguardando material': 'warn' }[status] || '')
-
-const STATUS = ['Lançada', 'Aguardando material', 'Recebida conferida', 'Divergente', 'Validada']
+// Os campos do cabeçalho, iguais ao criar e ao editar a nota.
+export const camposDaNota = (fases, fornecedores) => [
+  { nome: 'fornecedor_id', rotulo: 'Fornecedor', tipo: 'lista', opcoes: fornecedores },
+  { nome: 'novo_fornecedor', rotulo: 'Ou um fornecedor novo', tipo: 'texto', se: (v) => !v.fornecedor_id, ajuda: 'Escreva o nome se ele não estiver na lista.' },
+  { nome: 'numero', rotulo: 'Número da nota', tipo: 'texto', obrigatorio: true },
+  { nome: 'data_emissao', rotulo: 'Data de emissão', tipo: 'data', obrigatorio: true },
+  { nome: 'fase_id', rotulo: 'Fase de destino', tipo: 'lista', opcoes: fases, obrigatorio: true, ajuda: 'É o centro de custo que paga a nota.' },
+  { nome: 'anexo_url', rotulo: 'Foto da nota', tipo: 'foto' },
+]
 
 // Lista de notas fiscais de material: a que aguarda há mais tempo primeiro.
 export function Notas({ goto, profile }) {
@@ -23,10 +30,7 @@ export function Notas({ goto, profile }) {
   if (carregando || erro) return <div className="corpo"><Estado carregando={carregando} erro={erro} /></div>
 
   const fornecedor = (id) => data.fornecedores.find((f) => f.id === id)?.nome || '—'
-  // Validadas vão para o fim; entre as demais, a emissão mais antiga primeiro.
-  const lista = data.notas
-    .filter((n) => (status === 'todas' || n.status === status) && (faseId === 'todas' || n.fase_id === faseId))
-    .sort((a, b) => (a.status === 'Validada') - (b.status === 'Validada') || (a.data_emissao < b.data_emissao ? -1 : 1))
+  const lista = ordenarNotas(data.notas.filter((n) => (status === 'todas' || n.status === status) && (faseId === 'todas' || n.fase_id === faseId)))
 
   // A nota nova já abre no detalhe, para lançar os itens.
   const criar = async (valores) => {
@@ -36,14 +40,7 @@ export function Notas({ goto, profile }) {
   }
   const formulario = folha && (
     <Formulario titulo="Nova nota" rotuloSalvar="Criar e lançar os itens" inicial={{ data_emissao: hoje() }}
-      campos={[
-        { nome: 'fornecedor_id', rotulo: 'Fornecedor', tipo: 'lista', opcoes: data.fornecedores },
-        { nome: 'novo_fornecedor', rotulo: 'Ou um fornecedor novo', tipo: 'texto', se: (v) => !v.fornecedor_id, ajuda: 'Escreva o nome se ele não estiver na lista.' },
-        { nome: 'numero', rotulo: 'Número da nota', tipo: 'texto', obrigatorio: true },
-        { nome: 'data_emissao', rotulo: 'Data de emissão', tipo: 'data', obrigatorio: true },
-        { nome: 'fase_id', rotulo: 'Fase de destino', tipo: 'lista', opcoes: base.fases, obrigatorio: true, ajuda: 'É o centro de custo que paga a nota.' },
-        { nome: 'anexo_url', rotulo: 'Foto da nota', tipo: 'foto' },
-      ]}
+      campos={camposDaNota(base.fases, data.fornecedores)}
       aoSalvar={criar} aoFechar={() => setFolha(false)} />
   )
 
@@ -60,7 +57,7 @@ export function Notas({ goto, profile }) {
   return (
     <div className="corpo">
       {podeLancar && <button className="btn pri" onClick={() => setFolha(true)}>+ Nova nota</button>}
-      <Chips valor={status} aoMudar={setStatus} opcoes={[{ id: 'todas', nome: 'Todas' }, ...STATUS.map((s) => ({ id: s, nome: s }))]} />
+      <Chips valor={status} aoMudar={setStatus} opcoes={[{ id: 'todas', nome: 'Todas' }, ...STATUS_DA_NOTA.map((s) => ({ id: s, nome: s }))]} />
       {base.fases.length > 1 && <Chips valor={faseId} aoMudar={setFaseId} opcoes={[{ id: 'todas', nome: 'Todas as fases' }, ...base.fases]} />}
 
       <Cartao rotulo={`Notas · ${lista.length}`}>

@@ -42,6 +42,8 @@ export const mockMembros = [
   ...['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'].map((p) => ({ id: `m-o1-${p}`, obra_id: 'o1', profile_id: p })),
   { id: 'm-o2-p1', obra_id: 'o2', profile_id: 'p1' },
   { id: 'm-o2-p2', obra_id: 'o2', profile_id: 'p2' },
+  // Só o almoxarife confere recebimento: sem ele a nota da obra não sai de Lançada.
+  { id: 'm-o2-p5', obra_id: 'o2', profile_id: 'p5' },
 ]
 
 export const mockFases = [
@@ -304,7 +306,7 @@ export const mockNotas = [
   nota('n3', 'o1', 'f1', 'fo3', '2031', '2026-11-11', 37800, 'Divergente', { conferida_por_id: 'p5', conferida_em: '2026-11-12', observacao_conferencia: 'Faltaram 2 paletes.' }),
   nota('n4', 'o1', 'f2', 'fo2', '5520', '2026-11-12', 9750, 'Recebida conferida', { conferida_por_id: 'p5', conferida_em: '2026-11-13' }),
   nota('n5', 'o1', 'f1', 'fo4', '7781', '2026-11-13', 12300, 'Lançada'),
-  nota('n6', 'o2', 'f3', 'fo5', '3310', '2026-11-12', 30600, 'Lançada'),
+  nota('n6', 'o2', 'f3', 'fo5', '3310', '2026-11-12', 30600, 'Lançada', { lancada_por_id: 'p1' }),
 ]
 
 export const mockNotaItens = [
@@ -314,4 +316,62 @@ export const mockNotaItens = [
   { id: 'ni4', obra_id: 'o1', nota_id: 'n4', insumo_id: 'in2', quantidade: 300, valor_unitario: 32.5, quantidade_recebida: 300 },
   { id: 'ni5', obra_id: 'o1', nota_id: 'n5', insumo_id: 'in4', quantidade: 30, valor_unitario: 410, quantidade_recebida: null },
   { id: 'ni6', obra_id: 'o2', nota_id: 'n6', insumo_id: 'in5', quantidade: 9000, valor_unitario: 3.4, quantidade_recebida: null },
+]
+
+const orc = (id, obra_id, fase_id, torre_id, categoria, valor_previsto, insumo_id = null, quantidade_prevista = null) => ({
+  id, obra_id, fase_id, torre_id, categoria, insumo_id, quantidade_prevista, valor_previsto,
+})
+
+// O previsto, como viria da planilha do orçamento. A o1 completa; a o2 com duas linhas.
+export const mockOrcamentos = [
+  orc('or1', 'o1', 'f1', null, 'Receita', 42000000),
+  orc('or2', 'o1', 'f2', null, 'Receita', 30000000),
+  orc('or3', 'o1', 'f1', 't1', 'Mão de obra', 3200000),
+  orc('or4', 'o1', 'f1', 't2', 'Mão de obra', 3200000),
+  orc('or5', 'o1', 'f1', 't1', 'Material', 936000, 'in1', 120000),
+  orc('or6', 'o1', 'f1', 't1', 'Material', 6600, 'in2', 200),
+  orc('or7', 'o1', 'f1', 't2', 'Material', 9900, 'in2', 300),
+  orc('or8', 'o1', 'f1', null, 'Equipamento', 480000),
+  orc('or9', 'o1', 'f2', 't3', 'Mão de obra', 2800000),
+  orc('or10', 'o2', 'f3', null, 'Receita', 8500000),
+  orc('or11', 'o2', 'f3', 'ba', 'Mão de obra', 600000),
+]
+
+const mov = (id, insumo_id, tipo, quantidade, data, fase_id, extra = {}) => ({
+  id, obra_id: 'o1', insumo_id, tipo, quantidade, data, fase_id, torre_id: null, pavimento_id: null,
+  fase_origem_id: null, nota_item_id: null, observacao: null, lancado_por_id: 'p5', ...extra,
+})
+
+// Só na o1: a entrada da nota validada (NF 9912) e o consumo do cimento. A o2 começa sem movimento.
+export const mockMovimentosEstoque = [
+  mov('me1', 'in2', 'Entrada', 650, '2026-11-10', 'f1', { nota_item_id: 'ni2', lancado_por_id: 'p4' }),
+  mov('me2', 'in2', 'Saída', 200, '2026-11-11', 'f1', { torre_id: 't1', pavimento_id: 't1-p14' }),
+  mov('me3', 'in2', 'Saída', 150, '2026-11-12', 'f1', { torre_id: 't2', pavimento_id: 't2-p12', lancado_por_id: 'p3' }),
+  mov('me4', 'in2', 'Estorno', 10, '2026-11-12', 'f1', { torre_id: 't1', observacao: 'Voltaram 10 sacos da Torre 1.' }),
+  mov('me5', 'in2', 'Transferência', 50, '2026-11-13', 'f2', { fase_origem_id: 'f1' }),
+]
+
+// Cronograma de suprimentos. Hoje = 13/11. Na o1 há um de cada situação: a
+// pedir atrasado (su1), em atenção (su2), em dia (su3, su4); pedido atrasado
+// por passar da prometida (su5) e por prometer depois da necessidade (su7);
+// entregue no prazo (su8) e com atraso (su9). A o2 tem só duas linhas.
+const sup = (id, obra_id, tipo, fase_id, torre_id, data_necessidade, prazo_entrega_dias, criado_em, extra = {}) => ({
+  id, obra_id, tipo, insumo_id: null, quantidade: null, descricao: null, fase_id, torre_id, pavimento_id: null,
+  data_necessidade, prazo_entrega_dias, fornecedor_id: null, data_pedido: null, data_prometida: null, data_chegada: null,
+  observacao: null, observacao_chegada: null, criado_por_id: 'p2', criado_em, pedido_por_id: null, chegada_por_id: null, ...extra,
+})
+const pedido = (fornecedor_id, data_pedido, data_prometida) => ({ fornecedor_id, data_pedido, data_prometida, pedido_por_id: 'p4' })
+
+export const mockSuprimentos = [
+  sup('su1', 'o1', 'Insumo por torre', 'f1', 't1', '2026-11-20', 10, '2026-11-02', { insumo_id: 'in1', quantidade: 12000, pavimento_id: 't1-p16' }),
+  sup('su2', 'o1', 'Insumo por torre', 'f1', 't2', '2026-11-30', 13, '2026-11-06', { insumo_id: 'in2', quantidade: 400 }),
+  sup('su3', 'o1', 'Insumo por torre', 'f2', 't3', '2026-12-20', 10, '2026-11-05', { insumo_id: 'in3', quantidade: 6000 }),
+  sup('su4', 'o1', 'Pacote de compra', 'f1', null, '2027-03-01', 90, '2026-10-20', { descricao: 'Esquadrias de alumínio · Fase 1', observacao: 'Fabricação sob medida.' }),
+  sup('su5', 'o1', 'Insumo por torre', 'f1', 't1', '2026-11-18', 5, '2026-11-03', { insumo_id: 'in4', quantidade: 30, ...pedido('fo4', '2026-11-06', '2026-11-12') }),
+  sup('su6', 'o1', 'Insumo por torre', 'f1', 't2', '2026-11-25', 10, '2026-11-04', { insumo_id: 'in1', quantidade: 8000, ...pedido('fo1', '2026-11-10', '2026-11-22') }),
+  sup('su7', 'o1', 'Insumo por torre', 'f1', 't1', '2026-11-16', 5, '2026-11-04', { insumo_id: 'in2', quantidade: 200, ...pedido('fo2', '2026-11-09', '2026-11-18') }),
+  sup('su8', 'o1', 'Insumo por torre', 'f1', 't2', '2026-11-10', 7, '2026-10-25', { insumo_id: 'in3', quantidade: 4000, ...pedido('fo3', '2026-11-01', '2026-11-08'), data_chegada: '2026-11-07', chegada_por_id: 'p5' }),
+  sup('su9', 'o1', 'Insumo por torre', 'f1', 't1', '2026-11-05', 5, '2026-10-22', { insumo_id: 'in2', quantidade: 300, ...pedido('fo2', '2026-10-28', '2026-11-04'), data_chegada: '2026-11-07', chegada_por_id: 'p5', observacao_chegada: 'Chegou com 2 dias de atraso.' }),
+  sup('su10', 'o2', 'Insumo por torre', 'f3', 'ba', '2026-11-24', 10, '2026-11-08', { insumo_id: 'in5', quantidade: 3000, criado_por_id: 'p1' }),
+  sup('su11', 'o2', 'Insumo por torre', 'f3', 'bb', '2026-11-20', 7, '2026-11-01', { insumo_id: 'in5', quantidade: 2000, criado_por_id: 'p1', ...pedido('fo5', '2026-11-08', '2026-11-17'), pedido_por_id: 'p1' }),
 ]

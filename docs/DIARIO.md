@@ -4,3 +4,63 @@ Uma linha por item aprovado pelo dono na página "Testes do VERTEX - Gestão de 
 Data · o que mudou · o que passou.
 
 - 16/11/2026 · Módulo Notas e almoxarifado (novo) · A lista de notas aparece na ordem certa (5 notas, a que aguarda há mais tempo primeiro, Validada por último).
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · Os filtros de status e de fase funcionam.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · Campos obrigatórios da nota nova são cobrados.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · Lançar uma nota com fornecedor novo.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · Adicionar item e o total acompanha.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · A mesma nota não entra duas vezes.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · O administrativo não confere recebimento.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · O almoxarife confere com falta de material (Divergente, com observação).
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · O almoxarife vê o valor, mas não valida.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · Conferir de novo e validar.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · O planejador só lê as notas.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · Mestre e assistente não têm a tela de notas.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · As notas de uma obra não aparecem na outra.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · Editar o cabeçalho da nota antes da conferência.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · Nota sem item não vai para Aguardando material.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · O gerente não confere recebimento.
+- 29/11/2026 · Notas e almoxarifado (revisão de 29/11) · Na CM-02 o almoxarife confere a nota de lá.
+- 29/11/2026 · Estoque e apropriação (novo) · O saldo de cada insumo aparece.
+- 29/11/2026 · Estoque e apropriação (novo) · O histórico do insumo mostra cada movimento.
+- 29/11/2026 · Estoque e apropriação (novo) · Consumo por torre e filtros da apropriação.
+- 29/11/2026 · Estoque e apropriação (novo) · A saída não passa do saldo.
+- 29/11/2026 · Estoque e apropriação (novo) · Lançar uma saída para torre e pavimento.
+- 29/11/2026 · Estoque e apropriação (novo) · Saída sem torre é cobrada.
+- 29/11/2026 · Estoque e apropriação (novo) · Corrigir um erro com Estorno.
+- 29/11/2026 · Estoque e apropriação (novo) · Transferência entre fases.
+- 29/11/2026 · Estoque e apropriação (novo) · Cadastrar insumo novo, sem duplicar.
+- 29/11/2026 · Estoque e apropriação (novo) · Nota validada entra no estoque sozinha.
+- 29/11/2026 · Estoque e apropriação (novo) · O assistente lança saída, mas não cria insumo.
+- 29/11/2026 · Estoque e apropriação (novo) · Planejador só lê; mestre não tem Estoque.
+- 29/11/2026 · Estoque e apropriação (novo) · O estoque de uma obra não aparece na outra.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · O bloco Saúde financeira aparece no Painel.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · Os números de cada fase.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · Abrir a fase por torre.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · Filtro Este mês.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · Abrir por empreiteiro.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · O previsto aparece na Apropriação.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · Passar do previsto acende o alerta.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · A lista do orçamento por fase.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · Nova linha, com o insumo cobrado em Material.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · Editar e excluir uma linha.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · Importar planilha com erro não grava nada.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · Importar planilha boa substitui o orçamento.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · O administrativo vê só as notas.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · Planejador lê o Financeiro, mas não tem Orçamento; assistente não tem nenhum.
+- 29/11/2026 · Orçamento e Financeiro (rodada 3) · O financeiro de uma obra não aparece na outra.
+- 29/11/2026 · Lista do Diário (rodada 3) · A lista do Diário com clima, serviços e miniaturas.
+- 29/11/2026 · Lista do Diário (rodada 3) · Foto nova aparece como miniatura na lista.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · A lista e os três números do topo.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Filtro Entregue mostra o que já chegou.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Abrir uma linha mostra as cinco datas.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Registrar pedido: o caminho errado é avisado.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Registrar pedido: o caminho certo.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Desfazer pedido volta para A pedir.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Novo suprimento: campo vazio é cobrado e a linha nasce A pedir.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Pacote de compra sem torre vale para a fase inteira.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Editar depois do pedido só muda necessidade, prazo e observação.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Excluir pede confirmação.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · O administrativo registra o pedido, mas não cria nem registra chegada.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · O almoxarife registra a chegada; data no futuro é recusada.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Assistente e mestre só leem; diretoria e cliente não têm a tela.
+- 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · O cronograma de uma obra não aparece na outra.
