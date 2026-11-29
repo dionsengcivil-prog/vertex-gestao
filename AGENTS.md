@@ -234,7 +234,7 @@ Esta seção é a passagem de bastão entre conversas. Ao retomar, leia, confira
 
 - **Página de testes:** rodadas 3 e 4 fecharam em 29/11 (no `docs/DIARIO.md`); nada a testar agora.
 - **Nada de 29/11 está no git nem no GitHub** (correções de Notas, Estoque, Orçamento e Financeiro, lista do Diário, Suprimentos). Tocam em `src/lib/dados.js` e no fluxo de dinheiro: rodar `/code-review` antes de subir.
-- **Cronograma de suprimentos (29/11, aprovado pelo dono: 14 de 14):** telas Suprimentos e Suprimento, menu de 6 perfis, regra em `lib/suprimentos.js`, 59 testes em `tests/suprimentos.mjs`. O pedido do dono chegou como "Materiais (Kanban)" de um modelo do professor; decidiu-se seguir o plano (lista com cinco datas, sem Kanban) e só aproveitar do modelo os contadores, os dias na etapa e o lead time. A conferência do que chegou continua em Notas. A tabela `suprimentos` foi escrita no `PRD-BACKEND.md`.
+- **Cronograma de suprimentos (29/11, aprovado pelo dono: 14 de 14):** telas Suprimentos e Suprimento, menu de 6 perfis, regra em `lib/suprimentos.js`, 59 testes em `tests/suprimentos.mjs`. O pedido do dono chegou como "Materiais (Kanban)" de um modelo do professor; decidiu-se seguir o plano (lista com cinco datas, sem Kanban) e só aproveitar do modelo os contadores, os dias na etapa e o lead time. A conferência do que chegou continua em Notas. Excluir linha é só do gerente (decisão do dono, 29/11). A tabela `suprimentos` foi escrita no `PRD-BACKEND.md`.
 - **Combinado de Notas ainda não feito:** anexo só em foto, sem PDF.
 - **Nome do dono:** o plano não traz; na seção do checklist está "o dono do projeto, gerente de obras".
 

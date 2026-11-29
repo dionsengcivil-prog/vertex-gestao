@@ -914,7 +914,7 @@ export function salvarSuprimento({ id, ...valores }) {
 }
 
 export function excluirSuprimento(id) {
-  const sem = negado(pode.planejarSuprimento)
+  const sem = negado(pode.apagarSuprimento)
   if (sem) return falha(sem)
   const existente = achar(t.suprimentos, id)
   if (!existente) return falha('Suprimento não encontrado nesta obra.')

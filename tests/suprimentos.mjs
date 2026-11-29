@@ -79,7 +79,7 @@ conferir('quem faz o quê numa linha A pedir', {
   almoxarife: acoesDoSuprimento(linha(), 'almoxarife'),
   mestre: acoesDoSuprimento(linha(), 'mestre'),
 }, {
-  planejador: { editar: true, excluir: true, registrarPedido: true, desfazerPedido: false, registrarChegada: false, desfazerChegada: false },
+  planejador: { editar: true, excluir: false, registrarPedido: true, desfazerPedido: false, registrarChegada: false, desfazerChegada: false },
   administrativo: { editar: false, excluir: false, registrarPedido: true, desfazerPedido: false, registrarChegada: false, desfazerChegada: false },
   almoxarife: { editar: false, excluir: false, registrarPedido: false, desfazerPedido: false, registrarChegada: false, desfazerChegada: false },
   mestre: { editar: false, excluir: false, registrarPedido: false, desfazerPedido: false, registrarChegada: false, desfazerChegada: false },
@@ -142,10 +142,14 @@ r = await dados.salvarSuprimento({ id: 'su2', tipo: 'Pacote de compra', descrica
 conferir('depois do pedido, a edição só muda necessidade, prazo e observação',
   [r.erro, r.data.tipo, r.data.descricao, r.data.data_necessidade, r.data.prazo_entrega_dias, r.data.observacao],
   [null, 'Insumo por torre', null, '2026-12-05', 20, 'Adiado'])
+entrar(gerente)
 conferir('não exclui linha com pedido feito', (await dados.excluirSuprimento('su2')).erro, 'Só se exclui suprimento ainda a pedir. Desfaça o pedido antes.')
+entrar(planejador)
 r = await dados.desfazerPedido('su2')
 conferir('desfazer pedido volta para A pedir', [etapaDoSuprimento(r.data), r.data.fornecedor_id], ['A pedir', null])
-conferir('linha A pedir se exclui', (await dados.excluirSuprimento('su2')).erro, null)
+conferir('planejador não exclui', (await dados.excluirSuprimento('su2')).erro, SEM_PERMISSAO)
+entrar(gerente)
+conferir('gerente exclui linha A pedir', (await dados.excluirSuprimento('su2')).erro, null)
 
 for (const pessoa of [assistente, mestre]) {
   entrar(pessoa)

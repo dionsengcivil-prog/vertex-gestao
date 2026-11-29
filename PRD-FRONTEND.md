@@ -724,10 +724,10 @@ Três números no topo: Atrasados, Para pedir em 7 dias, Aguardando chegada. Aba
 - **Registrar pedido:** em linha A pedir; passa para Pedido feito.
 - **Registrar chegada:** em linha Pedido feito; passa para Entregue e sai da lista padrão.
 - **Desfazer pedido / Desfazer chegada:** volta uma etapa, para corrigir registro errado.
-- **Excluir:** só em linha A pedir.
+- **Excluir:** só em linha A pedir, e só o gerente (decisão do dono em 29/11).
 
 **Regras por perfil**
-- **Gerente e planejador:** tudo.
+- **Gerente e planejador:** tudo, menos excluir, que é só do gerente.
 - **Administrativo:** registra e desfaz o pedido; não cria linha, não muda necessidade, não registra chegada.
 - **Almoxarife:** registra e desfaz a chegada; não cria linha nem registra pedido.
 - **Assistente e mestre:** só leitura, sem nenhum botão de gravar.

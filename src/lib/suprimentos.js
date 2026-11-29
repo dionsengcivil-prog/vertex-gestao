@@ -131,7 +131,7 @@ export function acoesDoSuprimento(s, role) {
   const etapa = etapaDoSuprimento(s)
   return {
     editar: pode.planejarSuprimento(role) && etapa !== 'Entregue',
-    excluir: pode.planejarSuprimento(role) && etapa === 'A pedir',
+    excluir: pode.apagarSuprimento(role) && etapa === 'A pedir',
     registrarPedido: pode.registrarPedido(role) && etapa === 'A pedir',
     desfazerPedido: pode.registrarPedido(role) && etapa === 'Pedido feito',
     registrarChegada: pode.registrarChegada(role) && etapa === 'Pedido feito',

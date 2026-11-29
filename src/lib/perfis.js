@@ -97,6 +97,8 @@ export const pode = {
   // Suprimentos: data e quantidade, sem valor; por isso assistente e mestre veem.
   verSuprimentos: em('gerente', 'planejador', 'assistente', 'administrativo', 'almoxarife', 'mestre'),
   planejarSuprimento: em('gerente', 'planejador'),
+  // Decisão do dono (29/11): apagar linha do cronograma é só do gerente, como na matriz.
+  apagarSuprimento: em('gerente'),
   registrarPedido: em('gerente', 'planejador', 'administrativo'),
   registrarChegada: em('gerente', 'planejador', 'almoxarife'),
   alterarEstrutura: em('gerente'),

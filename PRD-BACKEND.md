@@ -576,7 +576,8 @@ Vale para todas: a pessoa só alcança linhas das obras em que está em `membros
 
 ### `suprimentos`
 - **Ver:** gerente, planejador, assistente, administrativo, almoxarife, mestre.
-- **Criar / Editar / Apagar:** gerente, planejador (apagar só sem pedido).
+- **Criar / Editar:** gerente, planejador.
+- **Apagar:** gerente, só sem pedido.
 - **Registrar ou desfazer pedido** (`fornecedor_id`, `data_pedido`, `data_prometida`): gerente, planejador, administrativo.
 - **Registrar ou desfazer chegada** (`data_chegada`, `observacao_chegada`): gerente, planejador, almoxarife.
 - **Sem login:** nada.
