@@ -26,7 +26,7 @@ create table public.qualidade_pendencias (
   updated_at timestamptz not null default now(),
   constraint qualidade_pendencias_numero unique (obra_id, numero_registro),
   constraint qualidade_pendencias_prazo check (prazo >= data_vistoria),
-  -- Resolvida tem data e foto da correção; as outras não têm data de resolução.
+  -- Resolvida tem data de resolução; as outras não têm. (A foto da correção é exigida pelo app, não pelo banco.)
   constraint qualidade_pendencias_resolucao check (
     (status = 'Resolvido') = (data_resolucao is not null)
   )

@@ -224,12 +224,15 @@ export function efetivoEClima(diarios, efetivos, { empresa, periodo }, hoje) {
       clima: climaDoDia(d.clima_manha, d.clima_tarde),
       efetivo: efetivos.filter((e) => e.diario_id === d.id && (!empresa || e.empreiteiro_id === empresa)).reduce((soma, e) => soma + e.quantidade, 0),
     }))
+  // As médias contam só os dias em que houve gente: com uma empresa filtrada, o dia em que ela não esteve na obra
+  // não pode puxar a média para zero. Os dias de chuva contam todos (é o clima da obra, não da empresa).
+  const comGente = dias.filter((d) => d.efetivo > 0)
   return {
     dias,
-    mediaDoEfetivo: mediaArredondada(dias.map((d) => d.efetivo)),
+    mediaDoEfetivo: mediaArredondada(comGente.map((d) => d.efetivo)),
     diasDeChuva: dias.filter((d) => d.clima === 'chuva').length,
-    mediaNaChuva: mediaArredondada(dias.filter((d) => d.clima === 'chuva').map((d) => d.efetivo)),
-    mediaSemChuva: mediaArredondada(dias.filter((d) => d.clima !== 'chuva').map((d) => d.efetivo)),
+    mediaNaChuva: mediaArredondada(comGente.filter((d) => d.clima === 'chuva').map((d) => d.efetivo)),
+    mediaSemChuva: mediaArredondada(comGente.filter((d) => d.clima !== 'chuva').map((d) => d.efetivo)),
   }
 }
 

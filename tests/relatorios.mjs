@@ -156,6 +156,13 @@ const clima = efetivoEClima(diarios, efetivos, { empresa: '', periodo: 'tudo' },
 conferir('dias em ordem de data, com o efetivo somado', clima.dias.map((d) => [d.data, d.efetivo, d.clima]), [['2026-10-20', 15, 'chuva'], ['2026-11-10', 30, 'chuva'], ['2026-11-12', 60, 'sol']])
 conferir('média do efetivo, dias de chuva e médias com e sem chuva', [clima.mediaDoEfetivo, clima.diasDeChuva, clima.mediaNaChuva, clima.mediaSemChuva], [35, 2, 23, 60])
 conferir('efetivo só da empresa filtrada', efetivoEClima(diarios, efetivos, { empresa: 'e1', periodo: 'tudo' }, HOJE).dias.map((d) => d.efetivo), [10, 20, 40])
+// Uma empresa que não foi à obra num dia não puxa a média para zero.
+const diarioSemEla = { id: 'd4', data: '2026-11-13', clima_manha: 'Sol', clima_tarde: 'Sol' }
+const efetivoDaOutra = [...efetivos, { diario_id: 'd4', empreiteiro_id: 'e2', quantidade: 8 }]
+const soE1 = efetivoEClima([...diarios, diarioSemEla], efetivoDaOutra, { empresa: 'e1', periodo: 'tudo' }, HOJE)
+conferir('empresa filtrada: o dia sem ela aparece com zero no gráfico', soE1.dias.map((d) => d.efetivo), [10, 20, 40, 0])
+conferir('empresa filtrada: a média não conta o dia em que ela não esteve', [soE1.mediaDoEfetivo, soE1.mediaSemChuva, soE1.mediaNaChuva], [23, 40, 15])
+conferir('empresa filtrada: os dias de chuva contam todos (é o clima da obra)', soE1.diasDeChuva, 2)
 conferir('período: este mês deixa o diário de outubro de fora', efetivoEClima(diarios, efetivos, { empresa: '', periodo: 'mes' }, HOJE).dias.length, 2)
 conferir('sem dia de chuva, a média na chuva é vazia (não NaN)', efetivoEClima([diarios[0]], efetivos, { empresa: '', periodo: 'tudo' }, HOJE).mediaNaChuva, null)
 conferir('obra sem diário: painel bloqueado', efetivoEClima([], [], { empresa: '', periodo: 'tudo' }, HOJE), null)

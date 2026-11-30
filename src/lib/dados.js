@@ -156,6 +156,7 @@ const MOCK_DA_TABELA = {
   qualidade_pendencias: mock.USAR_MOCK_QUALIDADE, qualidade_fvs_modelos: mock.USAR_MOCK_QUALIDADE, qualidade_fvs_vistorias: mock.USAR_MOCK_QUALIDADE,
   qualidade_fvs_ncs: mock.USAR_MOCK_QUALIDADE, qualidade_gemba: mock.USAR_MOCK_QUALIDADE,
   atividades_semana: mock.USAR_MOCK_PROGRAMACAO, restricoes: mock.USAR_MOCK_PROGRAMACAO,
+  suprimentos: mock.USAR_MOCK_SUPRIMENTOS,
   diarios: mock.USAR_MOCK_DIARIO, diario_efetivos: mock.USAR_MOCK_DIARIO, diario_servicos: mock.USAR_MOCK_DIARIO, fotos: mock.USAR_MOCK_DIARIO,
 }
 const noBancoDa = (tabela) => Boolean(supabase) && !MOCK_DA_TABELA[tabela]
@@ -163,7 +164,7 @@ const noBancoDa = (tabela) => Boolean(supabase) && !MOCK_DA_TABELA[tabela]
 // O começo do código de uma linha criada em memória (o banco gera o uuid dele).
 const PREFIXO_DO_ID = {
   qualidade_pendencias: 'pd', qualidade_fvs_modelos: 'fm', qualidade_fvs_vistorias: 'fv', qualidade_fvs_ncs: 'nc', qualidade_gemba: 'gb',
-  atividades_semana: 'at', restricoes: 'r', diarios: 'd', diario_efetivos: 'ef', diario_servicos: 'ds', fotos: 'f',
+  suprimentos: 'su', atividades_semana: 'at', restricoes: 'r', diarios: 'd', diario_efetivos: 'ef', diario_servicos: 'ds', fotos: 'f',
 }
 
 // O banco entrega, no máximo, 1.000 linhas por pedido: a leitura vai por páginas, para uma obra grande não perder linha em silêncio.
@@ -536,7 +537,7 @@ export async function carregarRelatorios() {
   const sem = negado(pode.verRelatorios)
   if (sem) return falha(sem)
   const [atividades, calendarios, suprimentos, pendencias, vistorias, gemba, programacao, diarios, efetivos] = await Promise.all([
-    lerLinhasDoPlano(TABELA_ATIVIDADES), lerLinhasDoPlano(TABELA_CALENDARIO), lerSuprimentosDaObra(),
+    lerLinhasDoPlano(TABELA_ATIVIDADES), lerLinhasDoPlano(TABELA_CALENDARIO), lerLinhas(T_SUPRIMENTOS),
     lerLinhas(T_PENDENCIAS), lerLinhas(T_VISTORIAS), lerLinhas(T_GEMBA),
     lerLinhas(T_ATIVIDADES_DA_SEMANA), lerLinhas(T_DIARIOS), lerLinhas(T_EFETIVOS),
   ])
@@ -921,6 +922,7 @@ export async function mudarStatusDaNc(ncId, acao, { nota = '' } = {}) {
 }
 
 // ---------- Qualidade: Gemba Walk ----------
+const OBSERVACAO_NAO_ACHADA = 'Observação não encontrada nesta obra.'
 // Observações de desperdício feitas caminhando pela obra.
 
 export async function salvarObservacaoGemba(valores) {
@@ -945,12 +947,12 @@ export async function salvarObservacaoGemba(valores) {
 export async function moverObservacaoGemba(id, status) {
   const sem = negado(pode.lancarQualidade)
   if (sem) return falha(sem)
-  const lida = await lerUmaLinha(T_GEMBA, id, 'Observação não encontrada nesta obra.')
+  const lida = await lerUmaLinha(T_GEMBA, id, OBSERVACAO_NAO_ACHADA)
   if (lida.erro) return falha(lida.erro)
   if (statusVizinho(lida.data.status, 'frente') !== status && statusVizinho(lida.data.status, 'tras') !== status) {
     return falha('Mova a observação um passo por vez.')
   }
-  return mudarLinha(T_GEMBA, id, { status }, 'Observação não encontrada nesta obra.')
+  return mudarLinha(T_GEMBA, id, { status }, OBSERVACAO_NAO_ACHADA)
 }
 
 // ---------- Diário ----------
@@ -1001,8 +1003,8 @@ export async function carregarDiario(diarioId) {
 export async function abrirDiarioDeHoje() {
   const sem = negado(pode.lancarDiario)
   if (sem) return falha(sem)
-  const doDia = { data: hoje() }
-  const existentes = await lerLinhas(T_DIARIOS, doDia)
+  const deHoje = { data: hoje() }
+  const existentes = await lerLinhas(T_DIARIOS, deHoje)
   if (existentes.erro) return falha(existentes.erro)
   if (existentes.data[0]) return resposta(existentes.data[0])
   const criado = await criarLinha(T_DIARIOS, {
@@ -1010,7 +1012,7 @@ export async function abrirDiarioDeHoje() {
   })
   if (criado.erro) {
     // Duas pessoas abrindo o diário de hoje ao mesmo tempo: o banco recusa o segundo, e a tela recebe o que já existe.
-    const jaExiste = await lerLinhas(T_DIARIOS, doDia)
+    const jaExiste = await lerLinhas(T_DIARIOS, deHoje)
     if (!jaExiste.erro && jaExiste.data[0]) return resposta(jaExiste.data[0])
   }
   return criado
@@ -1718,18 +1720,12 @@ async function mudarSuprimento(linha, mudancas) {
   return resposta(linhaDoBanco(data))
 }
 
-// Os suprimentos da obra em uso: do banco, quando há .env.local; senão, dos dados de exemplo.
-async function lerSuprimentosDaObra() {
-  if (!noBanco) return resposta(copiar(daObra(t.suprimentos)))
-  const { data, error } = await chamar(() => supabase.from('suprimentos').select('*').eq('obra_id', paraBanco(obraAtual)))
-  if (error) return falha(erroDoBanco(error, ERRO_AO_CARREGAR))
-  return resposta(data.map(linhaDoBanco))
-}
+const T_SUPRIMENTOS = 'suprimentos'
 
 export async function carregarSuprimentos() {
   const sem = negado(pode.verSuprimentos)
   if (sem) return falha(sem)
-  const lidos = await lerSuprimentosDaObra()
+  const lidos = await lerLinhas(T_SUPRIMENTOS)
   if (lidos.erro) return falha(lidos.erro)
   return resposta({
     suprimentos: lidos.data,
