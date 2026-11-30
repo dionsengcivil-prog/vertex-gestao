@@ -490,6 +490,87 @@ Para que servem: o Last Planner da obra (módulo Planejamento, 4 abas). **Sem va
 
 **Regra de negócio:** o cronograma nasce da EAP; importar planilha adiciona ou substitui as atividades da obra. A restrição daqui é do médio prazo do Planejamento e é independente da restrição do módulo Programação (`restricoes`).
 
+## Tabelas da Qualidade (`qualidade_pendencias`, `qualidade_fvs_modelos`, `qualidade_fvs_vistorias`, `qualidade_fvs_ncs`, `qualidade_gemba`)
+
+Para que servem: o módulo Qualidade (pendências de vistoria, FVS e Gemba Walk). **Sem valor.** Todas têm `obra_id`, obrigatório. Foto: só o endereço (texto) por enquanto.
+
+### `qualidade_pendencias`
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| obra_id | uuid | sim | |
+| numero_registro | integer | sim | ≥ 1, único por obra (próximo = maior + 1) |
+| descricao, local | text | sim | não vazios |
+| pavimento | text | não | |
+| empreiteiro_id | uuid | sim | empresa que corrige |
+| responsavel_id | uuid | sim | quem acompanha |
+| prazo | date | sim | não antes de `data_vistoria` |
+| data_vistoria | date | sim | |
+| vistoriado_por_id | uuid | sim | quem lançou |
+| status | text | sim | CHECK: `Pendente`, `Em andamento`, `Resolvido`. Padrão `Pendente` |
+| foto, foto_evidencia | text | não | `foto_evidencia` é a foto da correção |
+| data_resolucao | date | não | preenchida se, e só se, `Resolvido` |
+| observacoes | text | sim | histórico com carimbo "[dd/mm/aaaa hh:mm] texto", o mais novo em cima; padrão vazio |
+
+### `qualidade_fvs_modelos`
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| obra_id | uuid | sim | |
+| codigo | text | sim | FVS-01, FVS-02...; único por obra |
+| nome | text | sim | |
+| categoria | text | sim | CHECK: `Impermeabilização`, `Estrutura`, `Instalações`, `Acabamento` |
+| versao | integer | sim | ≥ 1; sobe a cada edição |
+| grupos | jsonb | sim | lista de grupos, cada um com seus itens (`id`, `titulo`) |
+
+### `qualidade_fvs_vistorias`
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| obra_id | uuid | sim | |
+| modelo_id | uuid | sim | do modelo da mesma obra |
+| modelo_codigo, modelo_nome | text | sim | cópia do modelo no dia da vistoria |
+| ambiente | text | sim | |
+| grupos | jsonb | sim | cópia dos grupos do modelo: editar o modelo depois não muda vistoria antiga |
+| status | text | sim | CHECK: `Em andamento`, `Concluída`. Padrão `Em andamento` |
+| criada_em | date | sim | |
+| criada_por_id | uuid | sim | |
+| concluida_em | date | não | preenchida se, e só se, `Concluída` |
+| respostas | jsonb | sim | `{ item_id: 'OK' \| 'NC' \| 'N.A.' }` |
+
+### `qualidade_fvs_ncs`
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| obra_id | uuid | sim | |
+| codigo | text | sim | NC-001, NC-002...; único por obra |
+| vistoria_id | uuid | sim | da mesma obra |
+| item_id | uuid | sim | item da vistoria; no máximo uma NC por item e vistoria |
+| item_numero, titulo, ambiente | text | sim | cópia do item no dia |
+| descricao | text | sim | |
+| solucao | text | não | |
+| severidade | text | sim | CHECK: `Baixa`, `Média`, `Alta` |
+| responsavel_id | uuid | sim | |
+| fotos | jsonb | sim | lista de endereços; padrão `[]` |
+| status | text | sim | CHECK: `Aberta`, `Encaminhada`, `Corrigida`, `Fechada`. Padrão `Aberta` |
+| aberta_em | date | sim | |
+| fechada_em | date | não | preenchida se, e só se, `Fechada` |
+| timeline | jsonb | sim | passos `{ em, hora, por_id, acao, nota }`; padrão `[]` |
+
+### `qualidade_gemba`
+
+| Campo | Tipo | Obrigatório | Observação |
+|---|---|---|---|
+| obra_id | uuid | sim | |
+| local, descricao, causa_raiz, acao | text | sim | não vazios |
+| desperdicios | text[] | sim | pelo menos um, entre: `Retrabalho`, `Espera`, `Transporte`, `Movimentação`, `Estoque`, `Superprodução`, `Processo desnecessário` |
+| responsavel_id | uuid | sim | |
+| prazo | date | não | sem prazo nunca vence |
+| status | text | sim | CHECK: `Pendente`, `Em andamento`, `Resolvido`. Padrão `Pendente` |
+| foto | text | não | |
+
+**Regra de negócio:** a NC nasce ao marcar `NC` num item da vistoria; só se desfaz (apagando a NC) enquanto está `Aberta`. Vistoria `Concluída` não muda mais. Só gerente e planejador aprovam ou reprovam NC e editam modelos.
+
 ## Tabela `solicitacoes`
 
 | Campo | Tipo | Obrigatório | Observação |
@@ -632,6 +713,13 @@ Vale para todas: a pessoa só alcança linhas das obras em que está em `membros
 
 ### `planejamento_atividades`, `planejamento_restricoes`, `planejamento_calendario`
 - **Ver / Criar / Editar / Apagar:** gerente, planejador.
+- **Sem login:** nada.
+
+### `qualidade_pendencias`, `qualidade_fvs_modelos`, `qualidade_fvs_vistorias`, `qualidade_fvs_ncs`, `qualidade_gemba`
+- **Ver:** gerente, planejador, assistente. O mestre não vê o módulo.
+- **Criar / Editar** (pendências, vistorias, NC, Gemba): gerente, planejador, assistente.
+- **Aprovar ou reprovar NC; criar e editar modelos FVS:** gerente, planejador.
+- **Apagar:** só a NC, ao desfazer a marcação de NC num item ainda `Aberta`.
 - **Sem login:** nada.
 
 ### `solicitacoes`

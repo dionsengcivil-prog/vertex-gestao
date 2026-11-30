@@ -21,6 +21,43 @@ export const COLUNAS_NO_BANCO = {
   planejamento_calendario: [
     'id', 'obra_id', 'sabado', 'feriados',
   ],
+  qualidade_pendencias: [
+    'id', 'obra_id', 'numero_registro', 'descricao', 'local', 'pavimento', 'empreiteiro_id', 'responsavel_id', 'prazo',
+    'data_vistoria', 'vistoriado_por_id', 'status', 'foto', 'foto_evidencia', 'data_resolucao', 'observacoes',
+  ],
+  qualidade_fvs_modelos: [
+    'id', 'obra_id', 'codigo', 'nome', 'categoria', 'versao', 'grupos',
+  ],
+  qualidade_fvs_vistorias: [
+    'id', 'obra_id', 'modelo_id', 'modelo_codigo', 'modelo_nome', 'ambiente', 'grupos', 'status', 'criada_em', 'criada_por_id',
+    'concluida_em', 'respostas',
+  ],
+  qualidade_fvs_ncs: [
+    'id', 'obra_id', 'codigo', 'vistoria_id', 'item_id', 'item_numero', 'titulo', 'ambiente', 'descricao', 'solucao', 'severidade',
+    'responsavel_id', 'fotos', 'status', 'aberta_em', 'fechada_em', 'timeline',
+  ],
+  qualidade_gemba: [
+    'id', 'obra_id', 'local', 'descricao', 'causa_raiz', 'acao', 'desperdicios', 'responsavel_id', 'prazo', 'status', 'foto',
+  ],
+  atividades_semana: [
+    'id', 'obra_id', 'semana_inicio', 'torre_id', 'pavimento_id', 'servico_id', 'empreiteiro_id', 'status', 'causa',
+  ],
+  restricoes: [
+    'id', 'obra_id', 'torre_id', 'pavimento_id', 'servico_id', 'tipo', 'descricao', 'data_abertura', 'responsavel_id', 'data_prometida',
+    'data_remocao', 'status', 'criado_por_id',
+  ],
+  diarios: [
+    'id', 'obra_id', 'data', 'clima_manha', 'clima_tarde', 'ocorrencias', 'status', 'autor_id', 'revisado_por_id',
+  ],
+  diario_efetivos: [
+    'id', 'obra_id', 'diario_id', 'empreiteiro_id', 'torre_id', 'quantidade',
+  ],
+  diario_servicos: [
+    'id', 'obra_id', 'diario_id', 'torre_id', 'pavimento_id', 'servico_id', 'empreiteiro_id', 'descricao',
+  ],
+  fotos: [
+    'id', 'obra_id', 'diario_id', 'torre_id', 'pavimento_id', 'servico_id', 'url', 'legenda', 'publicada',
+  ],
 }
 
 // Só as colunas conhecidas e preenchidas (undefined fica de fora; null vai, para

@@ -65,3 +65,4 @@ Data · o que mudou · o que passou.
 - 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · Assistente e mestre só leem; diretoria e cliente não têm a tela.
 - 29/11/2026 · Cronograma de suprimentos (rodada 4, novo) · O cronograma de uma obra não aparece na outra.
 - 29/11/2026 · Qualidade (validada pelo dono na tela) · Pendências, FVS, Gemba Walk e Relatório imprimível que respeita os filtros.
+- 29/11/2026 · Relatórios (validado pelo dono nas 4 etapas) · Painéis Executivo, Ritmo e produção, Contratos e medições, Materiais e Qualidade e entrega, com filtros de empresa e período e impressão.

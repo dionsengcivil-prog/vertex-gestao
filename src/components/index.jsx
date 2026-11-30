@@ -24,6 +24,8 @@ const DESENHOS = {
   orcamento: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" /></>,
   solicitacoes: <><path d="M2 17h3l2-6h8l3 3h4v3h-2" /><circle cx="8" cy="18" r="2" /><circle cx="18" cy="18" r="2" /><path d="M10 18h6M9 11V6h4" /></>,
   suprimentos: <><path d="M3 7l6-3 6 3v7l-6 3-6-3z" /><path d="M3 7l6 3 6-3M9 10v7" /><circle cx="18" cy="17" r="4" /><path d="M18 15v2l1.5 1" /></>,
+  cadeado: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+  relatorios: <><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M7 17v-4M12 17V7M17 17v-7" /></>,
   mais: <><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></>,
   voltar: <path d="M15 5l-7 7 7 7" />,
   seta: <path d="M9 5l7 7-7 7" />,

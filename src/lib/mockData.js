@@ -14,6 +14,11 @@ import { somarDias } from './datas.js'
 export const USAR_MOCK_SUPRIMENTOS = false
 // Planejamento (EAP, restrições e calendário) mora no banco quando há .env.local.
 export const USAR_MOCK_PLANEJAMENTO = false
+// Qualidade (pendências, FVS e Gemba Walk) mora no banco quando há .env.local.
+export const USAR_MOCK_QUALIDADE = false
+// Programação (atividades da semana e restrições) e Diário (diário, efetivo, serviços e fotos) moram no banco quando há .env.local.
+export const USAR_MOCK_PROGRAMACAO = false
+export const USAR_MOCK_DIARIO = false
 
 // "Hoje" dos dados de exemplo. Com o banco, passa a ser a data real.
 export const HOJE_MOCK = '2026-11-13'
@@ -237,7 +242,18 @@ const semanaCheiaO1 = [['e1', 't1', 22], ['e1', 't2', 16], ['e2', 't1', 15], ['e
 const diasSemanaAnteriorO1 = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06']
 const diasSemanaAnteriorO2 = ['2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06']
 
+// Dias de 19 a 30/10 (RM-01): clima variado e efetivo menor quando chove (nublado 97%, chuva fraca 85%, chuva forte 55%).
+const climaDosDiasAntigos = [
+  ['2026-10-19', 'Sol', 'Sol'], ['2026-10-20', 'Sol', 'Nublado'], ['2026-10-21', 'Nublado', 'Chuva fraca'], ['2026-10-22', 'Chuva forte', 'Chuva forte'],
+  ['2026-10-23', 'Chuva fraca', 'Nublado'], ['2026-10-26', 'Sol', 'Sol'], ['2026-10-27', 'Sol', 'Sol'], ['2026-10-28', 'Nublado', 'Nublado'],
+  ['2026-10-29', 'Chuva fraca', 'Sol'], ['2026-10-30', 'Sol', 'Sol'],
+]
+const fatorDoClima = (manha, tarde) => (manha.startsWith('Chuva forte') || tarde.startsWith('Chuva forte') ? 0.55
+  : manha.startsWith('Chuva') || tarde.startsWith('Chuva') ? 0.85 : manha === 'Nublado' && tarde === 'Nublado' ? 0.97 : 1)
+const idDoDiarioAntigo = (data) => `d-${data.slice(5).replace('-', '')}`
+
 export const mockDiarios = [
+  ...climaDosDiasAntigos.map(([data, manha, tarde]) => diario(idDoDiarioAntigo(data), 'o1', data, manha, tarde, 'Revisado')),
   diario('d-1113', 'o1', '2026-11-13', 'Sol', 'Nublado', 'Rascunho'),
   diario('d-1112', 'o1', '2026-11-12', 'Sol', 'Sol', 'Enviado', 'Grua parada das 14h às 16h para manutenção preventiva.'),
   diario('d-1111', 'o1', '2026-11-11', 'Chuva fraca', 'Nublado', 'Revisado'),
@@ -249,6 +265,8 @@ export const mockDiarios = [
 ]
 
 export const mockDiarioEfetivos = [
+  ...climaDosDiasAntigos.flatMap(([data, manha, tarde]) => efetivosDoDia('o1', idDoDiarioAntigo(data),
+    semanaCheiaO1.map(([emp, torre, q]) => [emp, torre, Math.round(q * fatorDoClima(manha, tarde))]))),
   ...efetivosDoDia('o1', 'd-1113', [['e1', 't1', 22], ['e1', 't2', 16], ['e2', 't1', 11], ['e2', 't2', 10], ['e3', 't1', 24], ['e4', 't1', 13]]),
   ...efetivosDoDia('o1', 'd-1112', [['e1', 't1', 22], ['e1', 't2', 16], ['e2', 't1', 15], ['e2', 't2', 14], ['e3', 't1', 24], ['e4', 't1', 13]]),
   ...efetivosDoDia('o1', 'd-1111', [['e1', 't1', 18], ['e1', 't2', 12], ['e2', 't1', 13], ['e2', 't2', 12], ['e3', 't1', 22], ['e4', 't1', 11]]),
@@ -284,6 +302,28 @@ export const mockFotos = [
 ]
 
 export const mockAtividadesSemana = [
+  // Semanas mais antigas da RM-01: o histórico do PPC (o gráfico semanal dos Relatórios precisa de 8 semanas).
+  { id: 'at15', obra_id: 'o1', semana_inicio: '2026-09-21', torre_id: 't1', pavimento_id: 't1-p2', servico_id: 's1', empreiteiro_id: 'e2', status: 'Concluída', causa: null },
+  { id: 'at16', obra_id: 'o1', semana_inicio: '2026-09-21', torre_id: 't1', pavimento_id: 't1-p2', servico_id: 's2', empreiteiro_id: 'e1', status: 'Concluída', causa: null },
+  { id: 'at17', obra_id: 'o1', semana_inicio: '2026-09-21', torre_id: 't2', pavimento_id: 't2-p1', servico_id: 's3', empreiteiro_id: 'e1', status: 'Não concluída', causa: 'Material' },
+  { id: 'at18', obra_id: 'o1', semana_inicio: '2026-09-21', torre_id: 't1', pavimento_id: 't1-p1', servico_id: 's4', empreiteiro_id: 'e3', status: 'Não concluída', causa: 'Projeto' },
+  { id: 'at19', obra_id: 'o1', semana_inicio: '2026-09-28', torre_id: 't1', pavimento_id: 't1-p3', servico_id: 's1', empreiteiro_id: 'e2', status: 'Concluída', causa: null },
+  { id: 'at20', obra_id: 'o1', semana_inicio: '2026-09-28', torre_id: 't1', pavimento_id: 't1-p3', servico_id: 's3', empreiteiro_id: 'e1', status: 'Concluída', causa: null },
+  { id: 'at21', obra_id: 'o1', semana_inicio: '2026-09-28', torre_id: 't2', pavimento_id: 't2-p2', servico_id: 's2', empreiteiro_id: 'e1', status: 'Não concluída', causa: 'Mão de obra' },
+  { id: 'at22', obra_id: 'o1', semana_inicio: '2026-09-28', torre_id: 't1', pavimento_id: 't1-p2', servico_id: 's4', empreiteiro_id: 'e3', status: 'Não concluída', causa: 'Clima' },
+  { id: 'at23', obra_id: 'o1', semana_inicio: '2026-10-05', torre_id: 't1', pavimento_id: 't1-p5', servico_id: 's1', empreiteiro_id: 'e2', status: 'Concluída', causa: null },
+  { id: 'at24', obra_id: 'o1', semana_inicio: '2026-10-05', torre_id: 't1', pavimento_id: 't1-p5', servico_id: 's2', empreiteiro_id: 'e1', status: 'Concluída', causa: null },
+  { id: 'at25', obra_id: 'o1', semana_inicio: '2026-10-05', torre_id: 't2', pavimento_id: 't2-p3', servico_id: 's3', empreiteiro_id: 'e1', status: 'Concluída', causa: null },
+  { id: 'at26', obra_id: 'o1', semana_inicio: '2026-10-05', torre_id: 't1', pavimento_id: 't1-p3', servico_id: 's4', empreiteiro_id: 'e3', status: 'Não concluída', causa: 'Material' },
+  { id: 'at27', obra_id: 'o1', semana_inicio: '2026-10-12', torre_id: 't1', pavimento_id: 't1-p7', servico_id: 's1', empreiteiro_id: 'e2', status: 'Concluída', causa: null },
+  { id: 'at28', obra_id: 'o1', semana_inicio: '2026-10-12', torre_id: 't1', pavimento_id: 't1-p7', servico_id: 's2', empreiteiro_id: 'e1', status: 'Concluída', causa: null },
+  { id: 'at29', obra_id: 'o1', semana_inicio: '2026-10-12', torre_id: 't2', pavimento_id: 't2-p5', servico_id: 's3', empreiteiro_id: 'e1', status: 'Concluída', causa: null },
+  { id: 'at30', obra_id: 'o1', semana_inicio: '2026-10-12', torre_id: 't2', pavimento_id: 't2-p4', servico_id: 's2', empreiteiro_id: 'e1', status: 'Não concluída', causa: 'Clima' },
+  { id: 'at31', obra_id: 'o1', semana_inicio: '2026-10-12', torre_id: 't1', pavimento_id: 't1-p4', servico_id: 's4', empreiteiro_id: 'e3', status: 'Não concluída', causa: 'Equipamento' },
+  { id: 'at32', obra_id: 'o1', semana_inicio: '2026-10-19', torre_id: 't1', pavimento_id: 't1-p9', servico_id: 's1', empreiteiro_id: 'e2', status: 'Concluída', causa: null },
+  { id: 'at33', obra_id: 'o1', semana_inicio: '2026-10-19', torre_id: 't1', pavimento_id: 't1-p9', servico_id: 's3', empreiteiro_id: 'e1', status: 'Concluída', causa: null },
+  { id: 'at34', obra_id: 'o1', semana_inicio: '2026-10-19', torre_id: 't2', pavimento_id: 't2-p7', servico_id: 's2', empreiteiro_id: 'e1', status: 'Concluída', causa: null },
+  { id: 'at35', obra_id: 'o1', semana_inicio: '2026-10-19', torre_id: 't1', pavimento_id: 't1-p4', servico_id: 's4', empreiteiro_id: 'e3', status: 'Não concluída', causa: 'Material' },
   { id: 'at1', obra_id: 'o1', semana_inicio: '2026-11-09', torre_id: 't1', pavimento_id: 't1-p14', servico_id: 's1', empreiteiro_id: 'e2', status: 'Concluída', causa: null },
   { id: 'at2', obra_id: 'o1', semana_inicio: '2026-11-09', torre_id: 't1', pavimento_id: 't1-p14', servico_id: 's2', empreiteiro_id: 'e1', status: 'Concluída', causa: null },
   { id: 'at3', obra_id: 'o1', semana_inicio: '2026-11-09', torre_id: 't1', pavimento_id: 't1-p14', servico_id: 's3', empreiteiro_id: 'e1', status: 'Programada', causa: null },

@@ -11,6 +11,7 @@ import { Pavimento } from '../screens/pavimento.jsx'
 import { Programacao } from '../screens/programacao.jsx'
 import { Planejamento } from '../screens/planejamento.jsx'
 import { Qualidade } from '../screens/qualidade.jsx'
+import { Relatorios } from '../screens/relatorios.jsx'
 import { Diario } from '../screens/diario.jsx'
 import { DiarioDia } from '../screens/diarioDia.jsx'
 import { Medicao } from '../screens/medicao.jsx'
@@ -108,6 +109,7 @@ function Telas({ profile, aoSair }) {
       case 'orcamento': corpo = <Orcamento {...props} />; break
       case 'financeiro': corpo = <Financeiro {...props} />; break
       case 'suprimentos': corpo = <Suprimentos {...props} />; break
+      case 'relatorios': corpo = <Relatorios {...props} />; break
       case 'suprimento': corpo = <Suprimento {...props} />; break
       case 'estrutura': corpo = <Estrutura {...props} />; break
       case 'usuarios': corpo = <Usuarios {...props} />; break

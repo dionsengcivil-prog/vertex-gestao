@@ -3,7 +3,11 @@
 // supabase/migrations/. Mudou o banco? Tire a foto de novo e atualize aqui, no
 // mesmo lote da migration. Mudou o código? Esta régua acusa a diferença.
 import { COLUNAS_NO_BANCO } from '../src/lib/esquema.js'
-import { mockObras, mockPlanejamentoAtividades, mockPlanejamentoCalendario, mockPlanejamentoRestricoes, mockSuprimentos } from '../src/lib/mockData.js'
+import {
+  mockAtividadesSemana, mockDiarioEfetivos, mockDiarios, mockDiarioServicos, mockFotos, mockFvsModelos, mockFvsNcs, mockFvsVistorias,
+  mockGembaObservacoes, mockObras, mockPendencias, mockPlanejamentoAtividades, mockPlanejamentoCalendario, mockPlanejamentoRestricoes,
+  mockRestricoes, mockSuprimentos,
+} from '../src/lib/mockData.js'
 import { doBanco, linhaDoBanco, linhaParaBanco, paraBanco } from '../src/lib/idsDoBanco.js'
 
 let ok = 0
@@ -37,6 +41,32 @@ const FOTO_DO_BANCO = {
     'created_at', 'updated_at',
   ],
   planejamento_calendario: ['id', 'obra_id', 'sabado', 'feriados', 'created_at', 'updated_at'],
+  qualidade_pendencias: [
+    'id', 'obra_id', 'numero_registro', 'descricao', 'local', 'pavimento', 'empreiteiro_id', 'responsavel_id', 'prazo', 'data_vistoria',
+    'vistoriado_por_id', 'status', 'foto', 'foto_evidencia', 'data_resolucao', 'observacoes', 'created_at', 'updated_at',
+  ],
+  qualidade_fvs_modelos: ['id', 'obra_id', 'codigo', 'nome', 'categoria', 'versao', 'grupos', 'created_at', 'updated_at'],
+  qualidade_fvs_vistorias: [
+    'id', 'obra_id', 'modelo_id', 'modelo_codigo', 'modelo_nome', 'ambiente', 'grupos', 'status', 'criada_em', 'criada_por_id',
+    'concluida_em', 'respostas', 'created_at', 'updated_at',
+  ],
+  qualidade_fvs_ncs: [
+    'id', 'obra_id', 'codigo', 'vistoria_id', 'item_id', 'item_numero', 'titulo', 'ambiente', 'descricao', 'solucao', 'severidade',
+    'responsavel_id', 'fotos', 'status', 'aberta_em', 'fechada_em', 'timeline', 'created_at', 'updated_at',
+  ],
+  qualidade_gemba: [
+    'id', 'obra_id', 'local', 'descricao', 'causa_raiz', 'acao', 'desperdicios', 'responsavel_id', 'prazo', 'status', 'foto',
+    'created_at', 'updated_at',
+  ],
+  atividades_semana: ['id', 'obra_id', 'semana_inicio', 'torre_id', 'pavimento_id', 'servico_id', 'empreiteiro_id', 'status', 'causa', 'created_at', 'updated_at'],
+  restricoes: [
+    'id', 'obra_id', 'torre_id', 'pavimento_id', 'servico_id', 'tipo', 'descricao', 'data_abertura', 'responsavel_id', 'data_prometida',
+    'data_remocao', 'status', 'criado_por_id', 'created_at', 'updated_at',
+  ],
+  diarios: ['id', 'obra_id', 'data', 'clima_manha', 'clima_tarde', 'ocorrencias', 'status', 'autor_id', 'revisado_por_id', 'created_at', 'updated_at'],
+  diario_efetivos: ['id', 'obra_id', 'diario_id', 'empreiteiro_id', 'torre_id', 'quantidade', 'created_at', 'updated_at'],
+  diario_servicos: ['id', 'obra_id', 'diario_id', 'torre_id', 'pavimento_id', 'servico_id', 'empreiteiro_id', 'descricao', 'created_at', 'updated_at'],
+  fotos: ['id', 'obra_id', 'diario_id', 'torre_id', 'pavimento_id', 'servico_id', 'url', 'legenda', 'publicada', 'created_at', 'updated_at'],
 }
 const AUTOMATICAS = ['created_at', 'updated_at']
 const ordenar = (lista) => [...lista].sort()
@@ -54,6 +84,23 @@ conferir('suprimentos de exemplo sem coluna estranha ao banco', sobra(mockSuprim
 conferir('atividades do planejamento de exemplo sem coluna estranha ao banco', sobra(mockPlanejamentoAtividades, 'planejamento_atividades'), [])
 conferir('restrições do planejamento de exemplo sem coluna estranha ao banco', sobra(mockPlanejamentoRestricoes, 'planejamento_restricoes'), [])
 conferir('calendário do planejamento de exemplo sem coluna estranha ao banco', sobra(mockPlanejamentoCalendario, 'planejamento_calendario'), [])
+conferir('pendências de exemplo sem coluna estranha ao banco', sobra(mockPendencias, 'qualidade_pendencias'), [])
+conferir('modelos FVS de exemplo sem coluna estranha ao banco', sobra(mockFvsModelos, 'qualidade_fvs_modelos'), [])
+conferir('vistorias FVS de exemplo sem coluna estranha ao banco', sobra(mockFvsVistorias, 'qualidade_fvs_vistorias'), [])
+conferir('NCs de exemplo sem coluna estranha ao banco', sobra(mockFvsNcs, 'qualidade_fvs_ncs'), [])
+conferir('observações Gemba de exemplo sem coluna estranha ao banco', sobra(mockGembaObservacoes, 'qualidade_gemba'), [])
+conferir('atividades da semana de exemplo sem coluna estranha ao banco', sobra(mockAtividadesSemana, 'atividades_semana'), [])
+conferir('restrições de exemplo sem coluna estranha ao banco', sobra(mockRestricoes, 'restricoes'), [])
+conferir('diários de exemplo sem coluna estranha ao banco', sobra(mockDiarios, 'diarios'), [])
+conferir('efetivos de exemplo sem coluna estranha ao banco', sobra(mockDiarioEfetivos, 'diario_efetivos'), [])
+conferir('serviços do dia de exemplo sem coluna estranha ao banco', sobra(mockDiarioServicos, 'diario_servicos'), [])
+conferir('fotos de exemplo sem coluna estranha ao banco', sobra(mockFotos, 'fotos'), [])
+
+// Todo código curto dos exemplos da Qualidade cabe num uuid e volta igual (o item da NC aponta para dentro do modelo).
+const cabe = (linhas) => linhas.every((l) => Object.entries(l).every(([k, v]) => !(k === 'id' || k.endsWith('_id')) || v === null || doBanco(paraBanco(v)) === v))
+conferir('todo código dos exemplos da Qualidade cabe num uuid', [mockPendencias, mockFvsModelos, mockFvsVistorias, mockFvsNcs, mockGembaObservacoes].every(cabe), true)
+conferir('todo código dos exemplos da Programação e do Diário cabe num uuid',
+  [mockAtividadesSemana, mockRestricoes, mockDiarios, mockDiarioEfetivos, mockDiarioServicos, mockFotos].every(cabe), true)
 
 // Tradução de códigos (lib/idsDoBanco.js).
 conferir('código curto vira uuid fixo', paraBanco('o1'), '00000000-0000-0000-0000-000000006f31')

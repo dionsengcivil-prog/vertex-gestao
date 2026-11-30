@@ -30,6 +30,7 @@ export const TELAS = {
   financeiro: { nome: 'Financeiro', curto: 'Financ.', icone: 'financeiro' },
   orcamento: { nome: 'Orçamento', icone: 'orcamento' },
   suprimentos: { nome: 'Suprimentos', curto: 'Suprim.', icone: 'suprimentos' },
+  relatorios: { nome: 'Relatórios', curto: 'Relat.', icone: 'relatorios' },
   solicitacoes: { nome: 'Solicitações', curto: 'Solicit.', icone: 'solicitacoes', onda: 2 },
   resumo: { nome: 'Resumo por torre', curto: 'Resumo', icone: 'painel', onda: 2 },
   resumocliente: { nome: 'Resumo do cliente', curto: 'Resumo', icone: 'painel', onda: 2 },
@@ -37,13 +38,14 @@ export const TELAS = {
 
 // A primeira tela da lista é a tela inicial do perfil.
 const MENUS = {
-  gerente: ['painel', 'avanco', 'programacao', 'planejamento', 'medicao', 'diario', 'qualidade', 'notas', 'estoque', 'suprimentos', 'financeiro', 'orcamento', 'solicitacoes', 'estrutura', 'usuarios', 'perfil'],
-  planejador: ['painel', 'avanco', 'programacao', 'planejamento', 'medicao', 'diario', 'qualidade', 'notas', 'estoque', 'suprimentos', 'financeiro', 'solicitacoes', 'perfil'],
+  gerente: ['painel', 'avanco', 'programacao', 'planejamento', 'medicao', 'diario', 'qualidade', 'notas', 'estoque', 'suprimentos', 'financeiro', 'orcamento', 'relatorios', 'solicitacoes', 'estrutura', 'usuarios', 'perfil'],
+  planejador: ['painel', 'avanco', 'programacao', 'planejamento', 'medicao', 'diario', 'qualidade', 'notas', 'estoque', 'suprimentos', 'financeiro', 'relatorios', 'solicitacoes', 'perfil'],
   assistente: ['avanco', 'diario', 'programacao', 'estoque', 'qualidade', 'suprimentos', 'perfil'],
   administrativo: ['notas', 'estoque', 'suprimentos', 'financeiro', 'perfil'],
   almoxarife: ['notas', 'estoque', 'suprimentos', 'perfil'],
   mestre: ['diario', 'solicitacoes', 'avanco', 'suprimentos', 'perfil'],
-  diretoria: ['resumo', 'perfil'],
+  // Relatórios primeiro: o Resumo por torre ainda é "em breve", e a diretoria não deve abrir numa tela vazia.
+  diretoria: ['relatorios', 'resumo', 'perfil'],
   cliente: ['resumocliente', 'perfil'],
 }
 
@@ -99,6 +101,8 @@ export const pode = {
   // Orçamento e Financeiro: o administrativo vê só a parte de notas.
   editarOrcamento: em('gerente'),
   verFinanceiro: em('gerente', 'planejador', 'diretoria'),
+  // Relatórios (o BI da obra): só leitura, com valores em R$; por isso só quem já vê valor.
+  verRelatorios: em('gerente', 'planejador', 'diretoria'),
   verFinanceiroDeNotas: em('administrativo'),
   // Suprimentos: data e quantidade, sem valor; por isso assistente e mestre veem.
   verSuprimentos: em('gerente', 'planejador', 'assistente', 'administrativo', 'almoxarife', 'mestre'),

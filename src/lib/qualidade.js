@@ -249,6 +249,9 @@ export function filtrarObservacoes(lista, { desperdicio = '', prazo = 'todos', b
   })
 }
 
+// 'Processo desnecessário' → 'gb-t-processo-desnecessario': a classe do CSS que dá a cor do tipo.
+export const classeDoDesperdicio = (tipo) => 'gb-t-' + tipo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, '-')
+
 // Quantas observações citam cada tipo, do maior para o menor (empate: a ordem dos 7 tipos).
 // Uma observação com dois tipos conta nos dois. Tipo sem observação não entra.
 export function rankingDeDesperdicios(lista) {

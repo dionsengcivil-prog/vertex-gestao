@@ -72,11 +72,11 @@ const t = {
   planejamento_atividades: mock.mockPlanejamentoAtividades.map(copiarAtividade),
   planejamento_restricoes: copiar(mock.mockPlanejamentoRestricoes),
   planejamento_calendario: copiar(mock.mockPlanejamentoCalendario),
-  pendencias: copiar(mock.mockPendencias),
-  fvs_modelos: clonar(mock.mockFvsModelos),
-  fvs_vistorias: clonar(mock.mockFvsVistorias),
-  fvs_ncs: clonar(mock.mockFvsNcs),
-  gemba: clonar(mock.mockGembaObservacoes),
+  qualidade_pendencias: copiar(mock.mockPendencias),
+  qualidade_fvs_modelos: clonar(mock.mockFvsModelos),
+  qualidade_fvs_vistorias: clonar(mock.mockFvsVistorias),
+  qualidade_fvs_ncs: clonar(mock.mockFvsNcs),
+  qualidade_gemba: clonar(mock.mockGembaObservacoes),
 }
 
 let obraAtual = null
@@ -146,6 +146,101 @@ function erroDoBanco(error, padrao = ERRO_AO_SALVAR) {
   return padrao
 }
 
+// ---------- Acesso às tabelas dos módulos que moram no banco ----------
+// Qualidade, Programação e Diário usam as mesmas quatro operações. Com banco (.env.local), a tabela
+// é lida e gravada no Supabase; sem ele (e nos testes, que rodam no Node), nos dados de exemplo, em
+// memória. A tela e as funções de cada módulo não sabem a diferença. Toda operação filtra por obra_id.
+// Cada função devolve { data, erro }.
+
+const MOCK_DA_TABELA = {
+  qualidade_pendencias: mock.USAR_MOCK_QUALIDADE, qualidade_fvs_modelos: mock.USAR_MOCK_QUALIDADE, qualidade_fvs_vistorias: mock.USAR_MOCK_QUALIDADE,
+  qualidade_fvs_ncs: mock.USAR_MOCK_QUALIDADE, qualidade_gemba: mock.USAR_MOCK_QUALIDADE,
+  atividades_semana: mock.USAR_MOCK_PROGRAMACAO, restricoes: mock.USAR_MOCK_PROGRAMACAO,
+  diarios: mock.USAR_MOCK_DIARIO, diario_efetivos: mock.USAR_MOCK_DIARIO, diario_servicos: mock.USAR_MOCK_DIARIO, fotos: mock.USAR_MOCK_DIARIO,
+}
+const noBancoDa = (tabela) => Boolean(supabase) && !MOCK_DA_TABELA[tabela]
+
+// O começo do código de uma linha criada em memória (o banco gera o uuid dele).
+const PREFIXO_DO_ID = {
+  qualidade_pendencias: 'pd', qualidade_fvs_modelos: 'fm', qualidade_fvs_vistorias: 'fv', qualidade_fvs_ncs: 'nc', qualidade_gemba: 'gb',
+  atividades_semana: 'at', restricoes: 'r', diarios: 'd', diario_efetivos: 'ef', diario_servicos: 'ds', fotos: 'f',
+}
+
+// O banco entrega, no máximo, 1.000 linhas por pedido: a leitura vai por páginas, para uma obra grande não perder linha em silêncio.
+const LINHAS_POR_PAGINA = 1000
+
+const ehColunaDeCodigo = (coluna) => coluna === 'id' || coluna.endsWith('_id')
+const valorParaBanco = (coluna, valor) => (ehColunaDeCodigo(coluna) ? paraBanco(valor) : valor)
+const combinaComFiltros = (linha, filtros) => Object.entries(filtros).every(([coluna, valor]) => linha[coluna] === valor)
+
+// Do banco para o app: só as colunas que o app conhece, com os códigos no formato do app.
+const linhaDaTabela = (tabela, linha) => soColunas(tabela, linhaDoBanco(linha))
+
+// As linhas da obra em uso. `filtros` é { coluna: valor }, só de igualdade. Da mais antiga para a mais nova.
+async function lerLinhas(tabela, filtros = {}) {
+  if (!noBancoDa(tabela)) return resposta(clonar(daObra(t[tabela]).filter((l) => combinaComFiltros(l, filtros))))
+  const linhas = []
+  for (let de = 0; ; de += LINHAS_POR_PAGINA) {
+    let consulta = supabase.from(tabela).select('*').eq('obra_id', paraBanco(obraAtual))
+    for (const [coluna, valor] of Object.entries(filtros)) consulta = consulta.eq(coluna, valorParaBanco(coluna, valor))
+    consulta = consulta.order('created_at').order('id').range(de, de + LINHAS_POR_PAGINA - 1)
+    const { data, error } = await chamar(() => consulta)
+    if (error) return falha(erroDoBanco(error, ERRO_AO_CARREGAR))
+    linhas.push(...data)
+    if (data.length < LINHAS_POR_PAGINA) break
+  }
+  return resposta(linhas.map((l) => linhaDaTabela(tabela, l)))
+}
+
+async function lerUmaLinha(tabela, id, naoAchou) {
+  if (!noBancoDa(tabela)) {
+    const linha = achar(t[tabela], id)
+    return linha ? resposta(clonar(linha)) : falha(naoAchou)
+  }
+  const { data, error } = await chamar(() => supabase.from(tabela).select('*')
+    .eq('obra_id', paraBanco(obraAtual)).eq('id', paraBanco(id)).maybeSingle())
+  if (error) return falha(erroDoBanco(error, ERRO_AO_CARREGAR))
+  return data ? resposta(linhaDaTabela(tabela, data)) : falha(naoAchou)
+}
+
+// Toda linha nova nasce com o obra_id da obra em uso; no banco, o id é gerado por ele.
+async function criarLinha(tabela, dados) {
+  if (!noBancoDa(tabela)) return resposta(clonar(inserir(t[tabela], PREFIXO_DO_ID[tabela], dados)))
+  const { data, error } = await chamar(() => supabase.from(tabela)
+    .insert(linhaParaBanco(soColunas(tabela, { ...dados, obra_id: obraAtual }))).select().single())
+  if (error) return falha(erroDoBanco(error))
+  return resposta(linhaDaTabela(tabela, data))
+}
+
+async function mudarLinha(tabela, id, mudancas, naoAchou) {
+  if (!noBancoDa(tabela)) {
+    const linha = achar(t[tabela], id)
+    if (!linha) return falha(naoAchou)
+    Object.assign(linha, mudancas)
+    return resposta(clonar(linha))
+  }
+  const { data, error } = await chamar(() => supabase.from(tabela).update(linhaParaBanco(soColunas(tabela, mudancas)))
+    .eq('obra_id', paraBanco(obraAtual)).eq('id', paraBanco(id)).select().maybeSingle())
+  if (error) return falha(erroDoBanco(error))
+  return data ? resposta(linhaDaTabela(tabela, data)) : falha(naoAchou)
+}
+
+// `filtros` confere que a linha é mesmo a que a tela acha que é (por exemplo, do diário aberto).
+async function apagarLinha(tabela, id, filtros = {}) {
+  const naoAchou = 'Registro não encontrado nesta obra.'
+  if (!noBancoDa(tabela)) {
+    const linha = achar(t[tabela], id)
+    if (!linha || !combinaComFiltros(linha, filtros)) return falha(naoAchou)
+    remover(t[tabela], id)
+    return resposta(true)
+  }
+  let consulta = supabase.from(tabela).delete().eq('obra_id', paraBanco(obraAtual)).eq('id', paraBanco(id))
+  for (const [coluna, valor] of Object.entries(filtros)) consulta = consulta.eq(coluna, valorParaBanco(coluna, valor))
+  const { data, error } = await chamar(() => consulta.select('id'))
+  if (error) return falha(erroDoBanco(error))
+  return data.length ? resposta(true) : falha(naoAchou)
+}
+
 // ---------- Entrada e obras ----------
 
 export function listarUsuariosDeExemplo() {
@@ -188,14 +283,17 @@ export function carregarBase() {
 
 // ---------- Painel ----------
 
-export function carregarPainel() {
+export async function carregarPainel() {
+  const [restricoes, diarios, efetivos] = await Promise.all([lerLinhas(T_RESTRICOES, { status: 'Aberta' }), lerLinhas(T_DIARIOS), lerLinhas(T_EFETIVOS)])
+  const erro = restricoes.erro || diarios.erro || efetivos.erro
+  if (erro) return falha(erro)
   return resposta({
     avancos: copiar(daObra(t.avancos)),
     contratos: copiar(daObra(t.contratos)),
     itens: copiar(daObra(t.contrato_itens)),
-    restricoes: copiar(daObra(t.restricoes).filter((r) => r.status === 'Aberta')),
-    diarios: copiar(daObra(t.diarios)),
-    efetivos: copiar(daObra(t.diario_efetivos)),
+    restricoes: restricoes.data,
+    diarios: diarios.data,
+    efetivos: efetivos.data,
     // Bloco 4 só para quem vê a saúde financeira.
     financeiro: usuario && pode.verFinanceiro(usuario.role) ? resumoDaObra() : null,
   })
@@ -207,10 +305,12 @@ export function listarAvancosDaTorre(torreId) {
   return resposta(copiar(daObra(t.avancos).filter((a) => a.torre_id === torreId)))
 }
 
-export function carregarPavimento(pavimentoId) {
+export async function carregarPavimento(pavimentoId) {
+  const fotos = await lerLinhas(T_FOTOS, { pavimento_id: pavimentoId })
+  if (fotos.erro) return falha(fotos.erro)
   return resposta({
     avancos: copiar(daObra(t.avancos).filter((a) => a.pavimento_id === pavimentoId)),
-    fotos: copiar(daObra(t.fotos).filter((f) => f.pavimento_id === pavimentoId)),
+    fotos: fotos.data,
   })
 }
 
@@ -267,51 +367,52 @@ export function atualizarCiclo(pavimentoId, mudancas) {
 }
 
 // ---------- Programação ----------
+// A programação semanal (a base do PPC) e as restrições (o que está parado e por quê).
 
-export function carregarProgramacao() {
-  return resposta({
-    atividades: copiar(daObra(t.atividades_semana)),
-    restricoes: copiar(daObra(t.restricoes)),
+const T_ATIVIDADES_DA_SEMANA = 'atividades_semana'
+const T_RESTRICOES = 'restricoes'
+const ATIVIDADE_NAO_ACHADA = 'Atividade não encontrada nesta obra.'
+const RESTRICAO_NAO_ACHADA = 'Restrição não encontrada nesta obra.'
+
+export async function carregarProgramacao() {
+  const [atividades, restricoes] = await Promise.all([lerLinhas(T_ATIVIDADES_DA_SEMANA), lerLinhas(T_RESTRICOES)])
+  const erro = atividades.erro || restricoes.erro
+  if (erro) return falha(erro)
+  return resposta({ atividades: atividades.data, restricoes: restricoes.data })
+}
+
+export async function salvarAtividade({ semana_inicio, torre_id, pavimento_id, servico_id, empreiteiro_id }) {
+  const sem = negado(pode.programarSemana)
+  if (sem) return falha(sem)
+  return criarLinha(T_ATIVIDADES_DA_SEMANA, {
+    semana_inicio, torre_id, pavimento_id: vazio(pavimento_id), servico_id, empreiteiro_id: vazio(empreiteiro_id), status: 'Programada', causa: null,
   })
 }
 
-export function salvarAtividade({ semana_inicio, torre_id, pavimento_id, servico_id, empreiteiro_id }) {
-  const sem = negado(pode.programarSemana)
-  if (sem) return falha(sem)
-  return resposta(inserir(t.atividades_semana, 'at', {
-    semana_inicio, torre_id, pavimento_id: vazio(pavimento_id), servico_id, empreiteiro_id: vazio(empreiteiro_id), status: 'Programada', causa: null,
-  }))
-}
-
-export function mudarStatusDaAtividade(atividadeId, status, causa) {
+export async function mudarStatusDaAtividade(atividadeId, status, causa) {
   const sem = negado(pode.criarRestricao)
   if (sem) return falha(sem)
-  const atividade = achar(t.atividades_semana, atividadeId)
-  if (!atividade) return falha('Atividade não encontrada nesta obra.')
-  const nova = { ...atividade, status, causa: status === 'Não concluída' ? vazio(causa) : null }
-  const invalido = validarAtividade(nova)
+  const lida = await lerUmaLinha(T_ATIVIDADES_DA_SEMANA, atividadeId, ATIVIDADE_NAO_ACHADA)
+  if (lida.erro) return falha(lida.erro)
+  const nova = { status, causa: status === 'Não concluída' ? vazio(causa) : null }
+  const invalido = validarAtividade({ ...lida.data, ...nova })
   if (invalido) return falha(invalido)
-  Object.assign(atividade, nova)
-  return resposta({ ...atividade })
+  return mudarLinha(T_ATIVIDADES_DA_SEMANA, atividadeId, nova, ATIVIDADE_NAO_ACHADA)
 }
 
-export function salvarRestricao({ tipo, torre_id, pavimento_id, servico_id, descricao, responsavel_id, data_prometida }) {
+export async function salvarRestricao({ tipo, torre_id, pavimento_id, servico_id, descricao, responsavel_id, data_prometida }) {
   const sem = negado(pode.criarRestricao)
   if (sem) return falha(sem)
-  return resposta(inserir(t.restricoes, 'r', {
+  return criarLinha(T_RESTRICOES, {
     torre_id, pavimento_id: vazio(pavimento_id), servico_id: vazio(servico_id), tipo, descricao, data_abertura: hoje(),
     responsavel_id, data_prometida: vazio(data_prometida), data_remocao: null, status: 'Aberta', criado_por_id: usuario.id,
-  }))
+  })
 }
 
-export function removerRestricao(restricaoId) {
+export async function removerRestricao(restricaoId) {
   const sem = negado(pode.removerRestricao)
   if (sem) return falha(sem)
-  const restricao = achar(t.restricoes, restricaoId)
-  if (!restricao) return falha('Restrição não encontrada nesta obra.')
-  restricao.status = 'Removida'
-  restricao.data_remocao = hoje()
-  return resposta({ ...restricao })
+  return mudarLinha(T_RESTRICOES, restricaoId, { status: 'Removida', data_remocao: hoje() }, RESTRICAO_NAO_ACHADA)
 }
 
 // ---------- Planejamento (Last Planner) ----------
@@ -423,6 +524,43 @@ export async function carregarPlanejamento() {
     atividades: atividades.data,
     restricoes: restricoes.data,
     calendario: { sabado: Boolean(cal.sabado), feriados: [...cal.feriados].sort() },
+  })
+}
+
+// ---------- Relatórios (o BI da obra) ----------
+// Só leitura. Junta o que cada módulo guarda desta obra, para os painéis do módulo Relatórios.
+// Lê as tabelas direto, e não as telas de cada módulo, de propósito: quem vê Relatórios (a
+// diretoria, por exemplo) pode não ter a tela de Planejamento ou de Qualidade no menu, mas o
+// painel é uma leitura agregada. Os valores em R$ só chegam a quem vê valor (todo perfil daqui vê).
+export async function carregarRelatorios() {
+  const sem = negado(pode.verRelatorios)
+  if (sem) return falha(sem)
+  const [atividades, calendarios, suprimentos, pendencias, vistorias, gemba, programacao, diarios, efetivos] = await Promise.all([
+    lerLinhasDoPlano(TABELA_ATIVIDADES), lerLinhasDoPlano(TABELA_CALENDARIO), lerSuprimentosDaObra(),
+    lerLinhas(T_PENDENCIAS), lerLinhas(T_VISTORIAS), lerLinhas(T_GEMBA),
+    lerLinhas(T_ATIVIDADES_DA_SEMANA), lerLinhas(T_DIARIOS), lerLinhas(T_EFETIVOS),
+  ])
+  const erro = [atividades, calendarios, suprimentos, pendencias, vistorias, gemba, programacao, diarios, efetivos].find((l) => l.erro)?.erro
+  if (erro) return falha(erro)
+  const cal = calendarios.data[0] || CALENDARIO_PADRAO
+  const obra = t.obras.find((o) => o.id === obraAtual)
+  return resposta({
+    obra: obra ? { nome: obra.nome, codigo: obra.codigo, data_inicio: obra.data_inicio, data_meta_entrega: obra.data_meta_entrega } : null,
+    empresas: copiar(daObra(t.empreiteiros)),
+    planejamento: { atividades: atividades.data, calendario: { sabado: Boolean(cal.sabado), feriados: [...cal.feriados].sort() } },
+    programacao: programacao.data,
+    diarios: diarios.data,
+    efetivos: efetivos.data,
+    contratos: copiar(daObra(t.contratos)),
+    itens: copiar(daObra(t.contrato_itens)),
+    medicoes: copiar(daObra(t.medicoes)),
+    avancos: copiar(daObra(t.avancos)),
+    suprimentos: suprimentos.data,
+    insumos: copiar(daObra(t.insumos)),
+    movimentos: copiar(daObra(t.movimentos_estoque)),
+    pendencias: pendencias.data,
+    vistorias: vistorias.data,
+    gemba: gemba.data,
   })
 }
 
@@ -584,26 +722,35 @@ export async function importarAtividadesPlanejadas(itens, modo) {
 }
 
 // ---------- Qualidade ----------
-// Pendências de vistoria (aba 1). Ainda em dados de exemplo, em memória: vale até recarregar a página.
+// Pendências de vistoria, FVS (modelos, vistorias, não conformidades) e Gemba Walk. Com banco
+// (.env.local), as cinco tabelas moram no Supabase; sem ele (e nos testes, que rodam no Node),
+// nos dados de exemplo, em memória. Só o acesso às tabelas (logo abaixo) conhece a diferença:
+// as funções públicas são iguais nos dois casos.
 
-// A hora do carimbo das observações vem do relógio; a data segue o "hoje" dos exemplos.
+const T_PENDENCIAS = 'qualidade_pendencias'
+const T_MODELOS = 'qualidade_fvs_modelos'
+const T_VISTORIAS = 'qualidade_fvs_vistorias'
+const T_NCS = 'qualidade_fvs_ncs'
+const T_GEMBA = 'qualidade_gemba'
+
 // A hora do relógio do aparelho; a DATA vem sempre de hoje(), nunca de new Date().
 export const horaAgora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const seloAgora = () => carimbo(hoje(), horaAgora())
 
-export function carregarQualidade() {
+// O id de um item novo de modelo FVS vive dentro do modelo e é citado pela NC: no banco, um uuid.
+const novoIdDeItem = () => (noBancoDa(T_MODELOS) ? crypto.randomUUID() : novoId('fi'))
+
+export async function carregarQualidade() {
   const sem = negado(pode.verQualidade)
   if (sem) return falha(sem)
-  return resposta({
-    pendencias: copiar(daObra(t.pendencias)),
-    modelos: clonar(daObra(t.fvs_modelos)),
-    vistorias: clonar(daObra(t.fvs_vistorias)),
-    ncs: clonar(daObra(t.fvs_ncs)),
-    gemba: clonar(daObra(t.gemba)),
-  })
+  const leituras = await Promise.all([T_PENDENCIAS, T_MODELOS, T_VISTORIAS, T_NCS, T_GEMBA].map((tabela) => lerLinhas(tabela)))
+  const falhou = leituras.find((l) => l.erro)
+  if (falhou) return falha(falhou.erro)
+  const [pendencias, modelos, vistorias, ncs, gemba] = leituras.map((l) => l.data)
+  return resposta({ pendencias, modelos, vistorias, ncs, gemba })
 }
 
-export function salvarPendencia(valores) {
+export async function salvarPendencia(valores) {
   const sem = negado(pode.lancarQualidade)
   if (sem) return falha(sem)
   const dados = {
@@ -619,48 +766,50 @@ export function salvarPendencia(valores) {
   if (erro) return falha(erro)
   if (!achar(t.empreiteiros, dados.empreiteiro_id)) return falha('Empresa não encontrada nesta obra.')
   if (!t.membros.some((m) => m.obra_id === obraAtual && m.profile_id === dados.responsavel_id)) return falha('Este responsável não participa desta obra.')
-  return resposta({ ...inserir(t.pendencias, 'pd', {
-    ...dados, numero_registro: proximoNumeroDePendencia(daObra(t.pendencias)), vistoriado_por_id: usuario.id, status: 'Pendente',
+  const existentes = await lerLinhas(T_PENDENCIAS)
+  if (existentes.erro) return falha(existentes.erro)
+  return criarLinha(T_PENDENCIAS, {
+    ...dados, numero_registro: proximoNumeroDePendencia(existentes.data), vistoriado_por_id: usuario.id, status: 'Pendente',
     foto: vazio(valores.foto), foto_evidencia: null, data_resolucao: null, observacoes: '',
-  }) })
+  })
 }
 
+const PENDENCIA_NAO_ACHADA = 'Pendência não encontrada nesta obra.'
+
 // acao: 'iniciar' (Pendente → Em andamento) ou 'resolver' (Em andamento → Resolvido, com a foto da correção).
-export function mudarStatusDaPendencia(id, acao, { fotoEvidencia = '' } = {}) {
+export async function mudarStatusDaPendencia(id, acao, { fotoEvidencia = '' } = {}) {
   const sem = negado(pode.lancarQualidade)
   if (sem) return falha(sem)
-  const pendencia = achar(t.pendencias, id)
-  if (!pendencia) return falha('Pendência não encontrada nesta obra.')
+  const lida = await lerUmaLinha(T_PENDENCIAS, id, PENDENCIA_NAO_ACHADA)
+  if (lida.erro) return falha(lida.erro)
+  const pendencia = lida.data
   const { status, erro } = transicaoDaPendencia(pendencia, acao, { fotoEvidencia })
   if (erro) return falha(erro)
-  pendencia.status = status
   const nota = acao === 'resolver' ? 'Resolvida, com a foto da correção.' : 'Colocada em andamento.'
-  pendencia.observacoes = acrescentarObservacao(pendencia.observacoes, nota, seloAgora())
-  if (acao === 'resolver') {
-    pendencia.foto_evidencia = fotoEvidencia
-    pendencia.data_resolucao = hoje()
-  }
-  return resposta({ ...pendencia })
+  const mudancas = { status, observacoes: acrescentarObservacao(pendencia.observacoes, nota, seloAgora()) }
+  if (acao === 'resolver') Object.assign(mudancas, { foto_evidencia: fotoEvidencia, data_resolucao: hoje() })
+  return mudarLinha(T_PENDENCIAS, id, mudancas, PENDENCIA_NAO_ACHADA)
 }
 
 // A nota nova entra com data e hora, em cima do que já estava escrito.
-export function adicionarObservacaoNaPendencia(id, texto) {
+export async function adicionarObservacaoNaPendencia(id, texto) {
   const sem = negado(pode.lancarQualidade)
   if (sem) return falha(sem)
-  const pendencia = achar(t.pendencias, id)
-  if (!pendencia) return falha('Pendência não encontrada nesta obra.')
   if (!texto || !texto.trim()) return falha('Escreva a observação.')
-  pendencia.observacoes = acrescentarObservacao(pendencia.observacoes, texto, seloAgora())
-  return resposta({ ...pendencia })
+  const lida = await lerUmaLinha(T_PENDENCIAS, id, PENDENCIA_NAO_ACHADA)
+  if (lida.erro) return falha(lida.erro)
+  return mudarLinha(T_PENDENCIAS, id, { observacoes: acrescentarObservacao(lida.data.observacoes, texto, seloAgora()) }, PENDENCIA_NAO_ACHADA)
 }
 
 // ---------- Qualidade: FVS ----------
 // Modelos de ficha, vistorias (marcar OK, NC ou N.A. em cada item) e não conformidades.
-// Também em dados de exemplo, em memória, por enquanto.
 
+const MODELO_NAO_ACHADO = 'Modelo não encontrado nesta obra.'
+const VISTORIA_NAO_ACHADA = 'Vistoria não encontrada nesta obra.'
+const NC_NAO_ACHADA = 'Não conformidade não encontrada nesta obra.'
 
 // Só gerente e planejador mexem nos modelos. Editar sobe a versão; vistorias antigas guardam a sua cópia.
-export function salvarModeloFvs({ id, nome, categoria, grupos }) {
+export async function salvarModeloFvs({ id, nome, categoria, grupos }) {
   const sem = negado(pode.fecharQualidade)
   if (sem) return falha(sem)
   const limpo = {
@@ -668,51 +817,55 @@ export function salvarModeloFvs({ id, nome, categoria, grupos }) {
     categoria,
     grupos: grupos.map((g) => ({
       nome: (g.nome || '').trim(),
-      itens: g.itens.map((i) => ({ id: i.id || novoId('fi'), titulo: (i.titulo || '').trim() })),
+      itens: g.itens.map((i) => ({ id: i.id || novoIdDeItem(), titulo: (i.titulo || '').trim() })),
     })),
   }
   const erro = validarModeloFvs(limpo)
   if (erro) return falha(erro)
   if (id) {
-    const modelo = achar(t.fvs_modelos, id)
-    if (!modelo) return falha('Modelo não encontrado nesta obra.')
-    Object.assign(modelo, limpo, { versao: modelo.versao + 1 })
-    return resposta(clonar(modelo))
+    const lida = await lerUmaLinha(T_MODELOS, id, MODELO_NAO_ACHADO)
+    if (lida.erro) return falha(lida.erro)
+    return mudarLinha(T_MODELOS, id, { ...limpo, versao: lida.data.versao + 1 }, MODELO_NAO_ACHADO)
   }
-  return resposta(clonar(inserir(t.fvs_modelos, 'fm', {
-    ...limpo, codigo: proximoCodigo('FVS-', daObra(t.fvs_modelos).map((m) => m.codigo), 2), versao: 1,
-  })))
+  const todos = await lerLinhas(T_MODELOS)
+  if (todos.erro) return falha(todos.erro)
+  return criarLinha(T_MODELOS, { ...limpo, codigo: proximoCodigo('FVS-', todos.data.map((m) => m.codigo), 2), versao: 1 })
 }
 
-export function criarVistoria({ modelo_id, ambiente }) {
+export async function criarVistoria({ modelo_id, ambiente }) {
   const sem = negado(pode.lancarQualidade)
   if (sem) return falha(sem)
-  const modelo = achar(t.fvs_modelos, modelo_id)
-  if (!modelo) return falha('Modelo não encontrado nesta obra.')
+  const lido = await lerUmaLinha(T_MODELOS, modelo_id, MODELO_NAO_ACHADO)
+  if (lido.erro) return falha(lido.erro)
+  const modelo = lido.data
   const local = (ambiente || '').trim()
   if (!local) return falha('Informe o ambiente. Ex.: Banheiro Social · Térreo.')
-  return resposta(clonar(inserir(t.fvs_vistorias, 'fv', {
+  return criarLinha(T_VISTORIAS, {
     modelo_id, modelo_codigo: modelo.codigo, modelo_nome: modelo.nome, ambiente: local, grupos: clonar(modelo.grupos),
     status: 'Em andamento', criada_em: hoje(), criada_por_id: usuario.id, concluida_em: null, respostas: {},
-  })))
+  })
 }
 
 // Marca um item da vistoria: OK, NC ou N.A. Marcar NC pede os dados da não conformidade e a cria,
 // ligada ao item. Tirar o NC de um item só é possível enquanto a NC está Aberta; a NC some junto.
-export function responderItemDaVistoria(vistoriaId, itemId, marca, nc = null) {
+export async function responderItemDaVistoria(vistoriaId, itemId, marca, nc = null) {
   const sem = negado(pode.lancarQualidade)
   if (sem) return falha(sem)
-  const vistoria = achar(t.fvs_vistorias, vistoriaId)
-  if (!vistoria) return falha('Vistoria não encontrada nesta obra.')
+  const lida = await lerUmaLinha(T_VISTORIAS, vistoriaId, VISTORIA_NAO_ACHADA)
+  if (lida.erro) return falha(lida.erro)
+  const vistoria = lida.data
   if (vistoria.status === 'Concluída') return falha('Vistoria concluída não muda mais.')
   const item = todosOsItens(vistoria.grupos).find((i) => i.id === itemId)
   if (!item) return falha('Item não encontrado nesta vistoria.')
   if (!RESPOSTAS_FVS.includes(marca)) return falha('Escolha OK, NC ou N.A.')
 
-  const atual = daObra(t.fvs_ncs).find((n) => n.vistoria_id === vistoriaId && n.item_id === itemId)
+  const todasAsNcs = await lerLinhas(T_NCS)
+  if (todasAsNcs.erro) return falha(todasAsNcs.erro)
+  const atual = todasAsNcs.data.find((n) => n.vistoria_id === vistoriaId && n.item_id === itemId)
   if (atual && atual.status !== 'Aberta') return falha(`A ${atual.codigo} já foi encaminhada. Trate a NC em vez de mudar a resposta do item.`)
 
-  let criada = null
+  // A NC é gravada antes da resposta: se a segunda gravação falhar, repetir o toque conserta.
+  let resultado = atual || null
   if (marca === 'NC') {
     const erro = validarNc(nc || {})
     if (erro) return falha(erro)
@@ -721,51 +874,56 @@ export function responderItemDaVistoria(vistoriaId, itemId, marca, nc = null) {
       descricao: nc.descricao.trim(), solucao: vazio((nc.solucao || '').trim()), severidade: nc.severidade,
       responsavel_id: nc.responsavel_id, fotos: [...(nc.fotos || [])],
     }
-    if (atual) Object.assign(atual, dados)
-    else {
-      criada = inserir(t.fvs_ncs, 'nc', {
-        ...dados, codigo: proximoCodigo('NC-', daObra(t.fvs_ncs).map((n) => n.codigo), 3), vistoria_id: vistoriaId, item_id: itemId,
+    const gravada = atual
+      ? await mudarLinha(T_NCS, atual.id, dados, NC_NAO_ACHADA)
+      : await criarLinha(T_NCS, {
+        ...dados, codigo: proximoCodigo('NC-', todasAsNcs.data.map((n) => n.codigo), 3), vistoria_id: vistoriaId, item_id: itemId,
         item_numero: item.numero, titulo: item.titulo, ambiente: vistoria.ambiente, status: 'Aberta', aberta_em: hoje(), fechada_em: null,
         timeline: [{ em: hoje(), hora: horaAgora(), por_id: usuario.id, acao: 'Aberta', nota: '' }],
       })
-    }
+    if (gravada.erro) return falha(gravada.erro)
+    resultado = gravada.data
   } else if (atual) {
-    remover(t.fvs_ncs, atual.id)
+    const apagada = await apagarLinha(T_NCS, atual.id)
+    if (apagada.erro) return falha(apagada.erro)
   }
-  vistoria.respostas = { ...vistoria.respostas, [itemId]: marca }
-  return resposta({ vistoria: clonar(vistoria), nc: clonar(criada || atual || null) })
+  const gravada = await mudarLinha(T_VISTORIAS, vistoriaId, { respostas: { ...vistoria.respostas, [itemId]: marca } }, VISTORIA_NAO_ACHADA)
+  if (gravada.erro) return falha(gravada.erro)
+  return resposta({ vistoria: gravada.data, nc: resultado })
 }
 
-export function finalizarVistoria(vistoriaId) {
+export async function finalizarVistoria(vistoriaId) {
   const sem = negado(pode.lancarQualidade)
   if (sem) return falha(sem)
-  const vistoria = achar(t.fvs_vistorias, vistoriaId)
-  if (!vistoria) return falha('Vistoria não encontrada nesta obra.')
+  const lida = await lerUmaLinha(T_VISTORIAS, vistoriaId, VISTORIA_NAO_ACHADA)
+  if (lida.erro) return falha(lida.erro)
+  const vistoria = lida.data
   if (vistoria.status === 'Concluída') return falha('Esta vistoria já foi concluída.')
   if (!podeFinalizarVistoria(vistoria)) return falha('Ainda há item pendente. Marque OK, NC ou N.A. em todos.')
-  Object.assign(vistoria, { status: 'Concluída', concluida_em: hoje() })
-  return resposta(clonar(vistoria))
+  return mudarLinha(T_VISTORIAS, vistoriaId, { status: 'Concluída', concluida_em: hoje() }, VISTORIA_NAO_ACHADA)
 }
 
 // acao: 'encaminhar' | 'corrigir' | 'aprovar' | 'reprovar'. Cada mudança entra na linha do tempo da NC.
 // Aprovar e reprovar são de quem fecha (gerente e planejador); os outros passos, de quem lança.
-export function mudarStatusDaNc(ncId, acao, { nota = '' } = {}) {
+export async function mudarStatusDaNc(ncId, acao, { nota = '' } = {}) {
   const sem = negado(acao === 'aprovar' || acao === 'reprovar' ? pode.fecharQualidade : pode.lancarQualidade)
   if (sem) return falha(sem)
-  const nc = achar(t.fvs_ncs, ncId)
-  if (!nc) return falha('Não conformidade não encontrada nesta obra.')
+  const lida = await lerUmaLinha(T_NCS, ncId, NC_NAO_ACHADA)
+  if (lida.erro) return falha(lida.erro)
+  const nc = lida.data
   const { status, registro, erro } = transicaoDaNc(nc, acao, { nota })
   if (erro) return falha(erro)
-  nc.status = status
-  nc.fechada_em = status === 'Fechada' ? hoje() : null
-  nc.timeline = [...nc.timeline, { em: hoje(), hora: horaAgora(), por_id: usuario.id, acao: registro, nota: nota.trim() }]
-  return resposta(clonar(nc))
+  return mudarLinha(T_NCS, ncId, {
+    status,
+    fechada_em: status === 'Fechada' ? hoje() : null,
+    timeline: [...nc.timeline, { em: hoje(), hora: horaAgora(), por_id: usuario.id, acao: registro, nota: nota.trim() }],
+  }, NC_NAO_ACHADA)
 }
 
 // ---------- Qualidade: Gemba Walk ----------
-// Observações de desperdício feitas caminhando pela obra. Também em dados de exemplo, em memória.
+// Observações de desperdício feitas caminhando pela obra.
 
-export function salvarObservacaoGemba(valores) {
+export async function salvarObservacaoGemba(valores) {
   const sem = negado(pode.lancarQualidade)
   if (sem) return falha(sem)
   const dados = {
@@ -780,29 +938,40 @@ export function salvarObservacaoGemba(valores) {
   const erro = validarObservacao(dados)
   if (erro) return falha(erro)
   if (!t.membros.some((m) => m.obra_id === obraAtual && m.profile_id === dados.responsavel_id)) return falha('Este responsável não participa desta obra.')
-  return resposta(clonar(inserir(t.gemba, 'gb', { ...dados, status: 'Pendente', foto: vazio(valores.foto) })))
+  return criarLinha(T_GEMBA, { ...dados, status: 'Pendente', foto: vazio(valores.foto) })
 }
 
 // Move a observação um passo no quadro: Pendente, Em andamento, Resolvido (para frente ou para trás).
-export function moverObservacaoGemba(id, status) {
+export async function moverObservacaoGemba(id, status) {
   const sem = negado(pode.lancarQualidade)
   if (sem) return falha(sem)
-  const observacao = achar(t.gemba, id)
-  if (!observacao) return falha('Observação não encontrada nesta obra.')
-  if (statusVizinho(observacao.status, 'frente') !== status && statusVizinho(observacao.status, 'tras') !== status) {
+  const lida = await lerUmaLinha(T_GEMBA, id, 'Observação não encontrada nesta obra.')
+  if (lida.erro) return falha(lida.erro)
+  if (statusVizinho(lida.data.status, 'frente') !== status && statusVizinho(lida.data.status, 'tras') !== status) {
     return falha('Mova a observação um passo por vez.')
   }
-  observacao.status = status
-  return resposta(clonar(observacao))
+  return mudarLinha(T_GEMBA, id, { status }, 'Observação não encontrada nesta obra.')
 }
 
 // ---------- Diário ----------
+// O diário de cada dia, com o efetivo, os serviços do dia e as fotos. Rascunho → Enviado → Revisado.
 
-export function listarDiarios() {
-  const efetivos = daObra(t.diario_efetivos)
-  const fotos = daObra(t.fotos)
-  const servicos = daObra(t.diario_servicos)
-  const lista = daObra(t.diarios)
+const T_DIARIOS = 'diarios'
+const T_EFETIVOS = 'diario_efetivos'
+const T_SERVICOS_DO_DIA = 'diario_servicos'
+const T_FOTOS = 'fotos'
+const DIARIO_NAO_ACHADO = 'Diário não encontrado nesta obra.'
+const FOTO_NAO_ACHADA = 'Foto não encontrada nesta obra.'
+
+// Os nomes que a tela usa para dizer de qual lista tirar uma linha.
+const TABELA_DO_DIARIO = { diario_efetivos: T_EFETIVOS, diario_servicos: T_SERVICOS_DO_DIA, fotos: T_FOTOS }
+
+export async function listarDiarios() {
+  const leituras = await Promise.all([T_DIARIOS, T_EFETIVOS, T_FOTOS, T_SERVICOS_DO_DIA].map((tabela) => lerLinhas(tabela)))
+  const falhou = leituras.find((l) => l.erro)
+  if (falhou) return falha(falhou.erro)
+  const [diarios, efetivos, fotos, servicos] = leituras.map((l) => l.data)
+  const lista = diarios
     .map((d) => {
       const doDia = fotos.filter((f) => f.diario_id === d.id)
       return {
@@ -810,106 +979,109 @@ export function listarDiarios() {
         efetivo_total: efetivos.filter((e) => e.diario_id === d.id).reduce((s, e) => s + e.quantidade, 0),
         total_fotos: doDia.length,
         // Para a lista: as 4 fotos mais novas e os serviços do dia, sem carregar o diário inteiro.
-        miniaturas: copiar(doDia.slice(-4).reverse()),
-        servicos: copiar(servicos.filter((s) => s.diario_id === d.id)),
+        miniaturas: doDia.slice(-4).reverse(),
+        servicos: servicos.filter((s) => s.diario_id === d.id),
       }
     })
     .sort((a, b) => (a.data < b.data ? 1 : -1))
   return resposta(lista)
 }
 
-export function carregarDiario(diarioId) {
-  const diario = achar(t.diarios, diarioId)
-  if (!diario) return falha('Diário não encontrado nesta obra.')
-  return resposta({
-    diario: { ...diario },
-    efetivos: copiar(daObra(t.diario_efetivos).filter((e) => e.diario_id === diarioId)),
-    servicos: copiar(daObra(t.diario_servicos).filter((s) => s.diario_id === diarioId)),
-    fotos: copiar(daObra(t.fotos).filter((f) => f.diario_id === diarioId)),
-  })
+export async function carregarDiario(diarioId) {
+  const lido = await lerUmaLinha(T_DIARIOS, diarioId, DIARIO_NAO_ACHADO)
+  if (lido.erro) return falha(lido.erro)
+  const doDiario = { diario_id: diarioId }
+  const [efetivos, servicos, fotos] = await Promise.all([lerLinhas(T_EFETIVOS, doDiario), lerLinhas(T_SERVICOS_DO_DIA, doDiario), lerLinhas(T_FOTOS, doDiario)])
+  const erro = efetivos.erro || servicos.erro || fotos.erro
+  if (erro) return falha(erro)
+  return resposta({ diario: lido.data, efetivos: efetivos.data, servicos: servicos.data, fotos: fotos.data })
 }
 
 // Um diário por obra por dia: se o de hoje já existe, devolve o que existe.
-export function abrirDiarioDeHoje() {
+export async function abrirDiarioDeHoje() {
   const sem = negado(pode.lancarDiario)
   if (sem) return falha(sem)
-  const existente = daObra(t.diarios).find((d) => d.data === hoje())
-  if (existente) return resposta({ ...existente })
-  return resposta(inserir(t.diarios, 'd', {
+  const doDia = { data: hoje() }
+  const existentes = await lerLinhas(T_DIARIOS, doDia)
+  if (existentes.erro) return falha(existentes.erro)
+  if (existentes.data[0]) return resposta(existentes.data[0])
+  const criado = await criarLinha(T_DIARIOS, {
     data: hoje(), clima_manha: 'Sol', clima_tarde: 'Sol', ocorrencias: null, status: 'Rascunho', autor_id: usuario.id, revisado_por_id: null,
-  }))
+  })
+  if (criado.erro) {
+    // Duas pessoas abrindo o diário de hoje ao mesmo tempo: o banco recusa o segundo, e a tela recebe o que já existe.
+    const jaExiste = await lerLinhas(T_DIARIOS, doDia)
+    if (!jaExiste.erro && jaExiste.data[0]) return resposta(jaExiste.data[0])
+  }
+  return criado
 }
 
 // Acha o diário e confere se ainda dá para mexer nele.
-function diarioAberto(diarioId) {
+async function diarioAberto(diarioId) {
   const sem = negado(pode.lancarDiario)
   if (sem) return { erro: sem }
-  const diario = achar(t.diarios, diarioId)
-  if (!diario) return { erro: 'Diário não encontrado nesta obra.' }
-  if (!diarioEditavel(diario)) return { erro: 'Este diário já foi enviado e não pode mais ser alterado.' }
-  return { diario }
+  const lido = await lerUmaLinha(T_DIARIOS, diarioId, DIARIO_NAO_ACHADO)
+  if (lido.erro) return { erro: lido.erro }
+  if (!diarioEditavel(lido.data)) return { erro: 'Este diário já foi enviado e não pode mais ser alterado.' }
+  return { diario: lido.data }
 }
 
-export function salvarDiario(diarioId, { clima_manha, clima_tarde, ocorrencias }) {
-  const { diario, erro } = diarioAberto(diarioId)
+export async function salvarDiario(diarioId, { clima_manha, clima_tarde, ocorrencias }) {
+  const { erro } = await diarioAberto(diarioId)
   if (erro) return falha(erro)
-  Object.assign(diario, { clima_manha, clima_tarde, ocorrencias: vazio(ocorrencias) })
-  return resposta({ ...diario })
+  return mudarLinha(T_DIARIOS, diarioId, { clima_manha, clima_tarde, ocorrencias: vazio(ocorrencias) }, DIARIO_NAO_ACHADO)
 }
 
-export function adicionarEfetivo(diarioId, { empreiteiro_id, torre_id, quantidade }) {
-  const { erro } = diarioAberto(diarioId)
+export async function adicionarEfetivo(diarioId, { empreiteiro_id, torre_id, quantidade }) {
+  const { erro } = await diarioAberto(diarioId)
   if (erro) return falha(erro)
   if (!(Number(quantidade) > 0)) return falha('O efetivo precisa ser maior que zero.')
-  return resposta(inserir(t.diario_efetivos, 'ef', { diario_id: diarioId, empreiteiro_id, torre_id, quantidade: Math.round(Number(quantidade)) }))
+  return criarLinha(T_EFETIVOS, { diario_id: diarioId, empreiteiro_id, torre_id, quantidade: Math.round(Number(quantidade)) })
 }
 
-export function adicionarServicoDoDia(diarioId, { torre_id, pavimento_id, servico_id, empreiteiro_id, descricao }) {
-  const { erro } = diarioAberto(diarioId)
+export async function adicionarServicoDoDia(diarioId, { torre_id, pavimento_id, servico_id, empreiteiro_id, descricao }) {
+  const { erro } = await diarioAberto(diarioId)
   if (erro) return falha(erro)
-  return resposta(inserir(t.diario_servicos, 'ds', {
+  return criarLinha(T_SERVICOS_DO_DIA, {
     diario_id: diarioId, torre_id, pavimento_id: vazio(pavimento_id), servico_id, empreiteiro_id: vazio(empreiteiro_id), descricao: vazio(descricao),
-  }))
+  })
 }
 
-export function adicionarFoto(diarioId, { torre_id, pavimento_id, servico_id, legenda, url }) {
-  const { erro } = diarioAberto(diarioId)
+export async function adicionarFoto(diarioId, { torre_id, pavimento_id, servico_id, legenda, url }) {
+  const { erro } = await diarioAberto(diarioId)
   if (erro) return falha(erro)
-  return resposta(inserir(t.fotos, 'f', {
+  return criarLinha(T_FOTOS, {
     diario_id: diarioId, torre_id, pavimento_id: vazio(pavimento_id), servico_id: vazio(servico_id), url: url || '', legenda: vazio(legenda), publicada: false,
-  }))
+  })
 }
 
-// tabela: 'diario_efetivos' | 'diario_servicos' | 'fotos'
-export function removerDoDiario(diarioId, tabela, id) {
-  const { erro } = diarioAberto(diarioId)
+// tabela: 'diario_efetivos' | 'diario_servicos' | 'fotos'. A linha tem que ser do diário aberto.
+export async function removerDoDiario(diarioId, tabela, id) {
+  const { erro } = await diarioAberto(diarioId)
   if (erro) return falha(erro)
-  if (!['diario_efetivos', 'diario_servicos', 'fotos'].includes(tabela)) return falha('Tabela inválida.')
-  remover(t[tabela], id)
-  return resposta(true)
+  if (!TABELA_DO_DIARIO[tabela]) return falha('Tabela inválida.')
+  return apagarLinha(TABELA_DO_DIARIO[tabela], id, { diario_id: diarioId })
 }
 
-export function mudarStatusDoDiario(diarioId, acao) {
+export async function mudarStatusDoDiario(diarioId, acao) {
   const sem = negado(acao === 'enviar' ? pode.lancarDiario : pode.revisarDiario)
   if (sem) return falha(sem)
-  const diario = achar(t.diarios, diarioId)
-  if (!diario) return falha('Diário não encontrado nesta obra.')
-  const linhas = daObra(t.diario_efetivos).filter((e) => e.diario_id === diarioId).length
-  const { status, erro } = transicaoDoDiario(diario, acao, linhas)
+  const lido = await lerUmaLinha(T_DIARIOS, diarioId, DIARIO_NAO_ACHADO)
+  if (lido.erro) return falha(lido.erro)
+  const efetivos = await lerLinhas(T_EFETIVOS, { diario_id: diarioId })
+  if (efetivos.erro) return falha(efetivos.erro)
+  const { status, erro } = transicaoDoDiario(lido.data, acao, efetivos.data.length)
   if (erro) return falha(erro)
-  diario.status = status
-  diario.revisado_por_id = status === 'Revisado' ? usuario.id : null
-  return resposta({ ...diario })
+  return mudarLinha(T_DIARIOS, diarioId, { status, revisado_por_id: status === 'Revisado' ? usuario.id : null }, DIARIO_NAO_ACHADO)
 }
 
 // A chave de publicar foto continua valendo mesmo com o diário revisado.
-export function alternarPublicacaoDaFoto(fotoId) {
+export async function alternarPublicacaoDaFoto(fotoId) {
   const sem = negado(pode.publicarFoto)
   if (sem) return falha(sem)
-  const foto = achar(t.fotos, fotoId)
-  if (!foto) return falha('Foto não encontrada nesta obra.')
-  foto.publicada = !foto.publicada
-  return resposta({ ...foto })
+  const lida = await lerUmaLinha(T_FOTOS, fotoId, FOTO_NAO_ACHADA)
+  if (lida.erro) return falha(lida.erro)
+  return mudarLinha(T_FOTOS, fotoId, { publicada: !lida.data.publicada }, FOTO_NAO_ACHADA)
 }
 
 // ---------- Contratos e medição (tem valor: só gerente, planejador e diretoria) ----------
@@ -1546,17 +1718,21 @@ async function mudarSuprimento(linha, mudancas) {
   return resposta(linhaDoBanco(data))
 }
 
+// Os suprimentos da obra em uso: do banco, quando há .env.local; senão, dos dados de exemplo.
+async function lerSuprimentosDaObra() {
+  if (!noBanco) return resposta(copiar(daObra(t.suprimentos)))
+  const { data, error } = await chamar(() => supabase.from('suprimentos').select('*').eq('obra_id', paraBanco(obraAtual)))
+  if (error) return falha(erroDoBanco(error, ERRO_AO_CARREGAR))
+  return resposta(data.map(linhaDoBanco))
+}
+
 export async function carregarSuprimentos() {
   const sem = negado(pode.verSuprimentos)
   if (sem) return falha(sem)
-  let suprimentos = copiar(daObra(t.suprimentos))
-  if (noBanco) {
-    const { data, error } = await chamar(() => supabase.from('suprimentos').select('*').eq('obra_id', paraBanco(obraAtual)))
-    if (error) return falha(erroDoBanco(error, ERRO_AO_CARREGAR))
-    suprimentos = data.map(linhaDoBanco)
-  }
+  const lidos = await lerSuprimentosDaObra()
+  if (lidos.erro) return falha(lidos.erro)
   return resposta({
-    suprimentos,
+    suprimentos: lidos.data,
     insumos: copiar(daObra(t.insumos)).sort((a, b) => a.nome.localeCompare(b.nome)),
     // Só o nome: o cronograma não carrega nada de nota nem de preço.
     fornecedores: daObra(t.fornecedores).map((f) => ({ id: f.id, nome: f.nome })).sort((a, b) => a.nome.localeCompare(b.nome)),

@@ -554,3 +554,178 @@ button.gb-tag { min-height:40px; padding:0 14px; }
   * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   @page { margin:12mm; }
 }
+
+/* ===== Relatórios (BI da obra) ===== */
+.bi { display:grid; gap:inherit; grid-template-columns:minmax(0,1fr); min-width:0; }
+.bi-filtros { display:grid; gap:8px; position:sticky; top:0; z-index:4; background:var(--bg); padding:6px 0 8px; }
+.bi-painel { display:grid; gap:10px; grid-template-columns:minmax(0,1fr); min-width:0; }
+.bi-painel > h2 { font-family:var(--cond); font-size:22px; margin:6px 0 0; }
+/* Os três números do topo: um embaixo do outro no celular (o custo em R$ mil não cabe em um terço da tela). */
+.bi-painel .kpis { grid-template-columns:minmax(0,1fr); }
+@media (min-width:560px) { .bi-painel .kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.bi-nota { margin:0; font-size:13px; color:var(--ink2); }
+.bi-grade { display:grid; gap:10px; grid-template-columns:minmax(0,1fr); }
+@media (min-width:900px) { .bi-grade { grid-template-columns:minmax(0,3fr) minmax(0,2fr); } }
+
+/* gráficos: SVG e CSS, sem biblioteca */
+.bi-curva { padding:0 14px 14px; }
+.bi-resumo { display:flex; flex-wrap:wrap; gap:8px 28px; padding:2px 0 10px; }
+.bi-resumo > div { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.bi-resumo span { font-size:12px; color:var(--ink2); display:inline-flex; align-items:center; }
+.bi-resumo b { font-size:22px; font-weight:600; letter-spacing:-.01em; line-height:1.15; }
+.bi-resumo .bom b { color:var(--ok); }
+.bi-resumo .ruim b { color:var(--danger); }
+.bi-resumo i, .bi-dica i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; flex:none; }
+.bi-resumo i.plano, .bi-dica i.plano { background:var(--apagado); }
+.bi-resumo i.real, .bi-dica i.real { background:var(--p); }
+.bi-grafico { position:relative; width:100%; touch-action:pan-y; cursor:crosshair; border-radius:8px; outline-offset:2px; user-select:none; -webkit-user-select:none; }
+.bi-grafico svg { display:block; overflow:visible; stroke:none; }
+.bi-texto { font-family:var(--sans); font-size:12px; font-weight:400; fill:var(--ink2); }
+.bi-hoje-nome { fill:var(--accent); font-weight:600; }
+.bi-grade-linha { stroke:var(--line); stroke-width:1; opacity:.55; }
+.bi-degrade-topo { stop-color:var(--p); stop-opacity:.14; }
+.bi-degrade-base { stop-color:var(--p); stop-opacity:0; }
+.bi-linha-plano { fill:none; stroke:var(--p); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.bi-hoje { stroke:var(--accent); stroke-width:1; stroke-dasharray:3 4; }
+.bi-folga { stroke-width:2; stroke-linecap:round; opacity:.7; }
+.bi-folga.bom { stroke:var(--ok); }
+.bi-folga.ruim { stroke:var(--danger); }
+.bi-ponto-plano { fill:var(--card); stroke:var(--apagado); stroke-width:2; }
+.bi-ponto-plano.grande { stroke:var(--p); }
+.bi-ponto-real { fill:var(--p); stroke:var(--card); stroke-width:2.5; }
+.bi-etiqueta { fill:var(--card); stroke:var(--line); stroke-width:1; }
+.bi-etiqueta.real { fill:var(--p); stroke:var(--p); }
+.bi-etiqueta-texto { font-family:var(--sans); font-size:12px; font-weight:600; fill:var(--ink); }
+.bi-etiqueta-texto.real { fill:var(--card); }
+.bi-esmaecido { opacity:.25; transition:opacity .12s; }
+.bi-mira { stroke:var(--p); stroke-width:1; opacity:.5; }
+.bi-dica { position:absolute; top:6px; transform:translateX(-50%); min-width:150px; background:var(--dark); color:var(--card); border-radius:8px; padding:8px 10px; font-size:13px; line-height:1.45; pointer-events:none; box-shadow:0 6px 18px rgba(0,0,0,.22); z-index:2; }
+.bi-dica b { display:block; font-weight:600; margin-bottom:2px; }
+.bi-dica strong { font-weight:600; float:right; margin-left:14px; }
+.bi-dica i.plano { background:var(--accent); }
+.bi-dica i.real { background:var(--card); }
+/* PPC por semana: barras de 100% empilhadas, o verde embaixo */
+.bi-ppc { padding:0 14px 6px; }
+.bi-barras { display:flex; gap:8px; overflow-x:auto; padding:4px 0 6px; align-items:flex-end; }
+.bi-barra { flex:1 0 44px; display:flex; flex-direction:column; align-items:center; gap:4px; cursor:pointer; border-radius:8px; padding:4px 2px; outline-offset:2px; }
+.bi-barra.on { background:var(--cinza2); }
+.bi-barra-pct { font-size:12px; font-weight:600; color:var(--ink2); }
+.bi-barra.on .bi-barra-pct { color:var(--ink); }
+.bi-barra-pilha { width:100%; max-width:36px; height:130px; display:flex; flex-direction:column; border-radius:6px; overflow:hidden; background:var(--cinza2); }
+.bi-barra-pilha i { display:block; width:100%; }
+.bi-barra-pilha i.feito, .bi-legenda i.feito { background:var(--ok); }
+.bi-barra-pilha i.nao, .bi-legenda i.nao { background:var(--danger); }
+.bi-barra-pilha i.aberto, .bi-legenda i.aberto { background:var(--line); }
+.bi-barra-semana { font-size:12px; color:var(--ink2); white-space:nowrap; }
+.bi-detalhe { margin:2px 0 0; font-size:13px; color:var(--ink2); min-height:20px; }
+.bi-vazio-texto { margin:0; padding:6px 14px 16px; color:var(--ink2); }
+
+/* Pareto das causas */
+.bi-pareto-bloco { padding:0 14px 12px; }
+.bi-pareto { list-style:none; margin:0; padding:2px 0 8px; display:grid; gap:10px; }
+.bi-pareto li { display:grid; grid-template-columns:minmax(80px,120px) minmax(0,1fr) auto; align-items:center; gap:10px; font-size:14px; }
+.bi-pareto-nome { color:var(--ink); }
+.bi-pareto-trilho { height:10px; border-radius:5px; background:var(--cinza2); overflow:hidden; }
+.bi-pareto-trilho i { display:block; height:100%; border-radius:5px; background:var(--accent); }
+.bi-pareto-trilho i.topo { background:var(--p); }
+.bi-pareto-valor { color:var(--ink2); white-space:nowrap; font-size:13px; }
+.bi-pareto-valor b { color:var(--ink); font-weight:600; }
+
+/* Contratos e materiais: cartões de etapa, tabela, atrasados */
+.bi-fluxo { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+@media (min-width:700px) { .bi-fluxo.quatro { grid-template-columns:repeat(4,minmax(0,1fr)); } .bi-fluxo.tres { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+.bi-fluxo.tres { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.bi-mini { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; }
+.bi-mini b { font-family:var(--cond); font-size:34px; font-weight:600; line-height:1; }
+.bi-mini span { font-size:13px; color:var(--ink2); }
+.bi-mini span.ruim, .bi-atraso b.ruim { color:var(--danger); font-weight:600; }
+.bi-tabela-rolagem { overflow-x:auto; padding:0 14px 12px; }
+.bi-tabela { width:100%; min-width:460px; border-collapse:collapse; font-size:14px; }
+.bi-tabela th { text-align:left; font-size:12px; font-weight:600; color:var(--ink2); padding:6px 8px; border-bottom:1px solid var(--line); }
+.bi-tabela td { padding:10px 8px; border-bottom:1px solid var(--cinza2); vertical-align:middle; }
+.bi-tabela .num { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.bi-tabela tfoot td { font-weight:600; border-bottom:0; border-top:1px solid var(--line); }
+.bi-celula-barra { display:flex; align-items:center; gap:8px; min-width:130px; }
+.bi-celula-barra .barra { flex:1; margin-top:0; }
+.bi-celula-barra b { min-width:38px; text-align:right; font-weight:600; }
+.bi-pareto.larga li { grid-template-columns:minmax(110px,200px) minmax(0,1fr) auto; }
+.bi-atraso { padding:0 14px 14px; }
+.bi-atraso-total { display:flex; align-items:baseline; gap:8px; }
+.bi-atraso-total b { font-family:var(--cond); font-size:40px; font-weight:600; line-height:1; color:var(--danger); }
+.bi-atraso-total span { color:var(--ink2); }
+.bi-atraso ul { list-style:none; margin:10px 0 0; padding:0; display:grid; gap:10px; }
+.bi-atraso li { border-left:3px solid var(--danger); padding-left:10px; display:flex; flex-direction:column; gap:2px; font-size:14px; }
+.bi-atraso li small { color:var(--ink2); font-size:13px; }
+.bi-prazo { padding:0 14px 8px; }
+.bi-prazo-numero { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+.bi-prazo-numero b { font-family:var(--cond); font-size:40px; font-weight:600; line-height:1; }
+.bi-prazo-numero span { color:var(--ink2); font-size:14px; }
+.bi-mini-barras { display:flex; gap:14px; align-items:flex-end; padding:12px 0 4px; }
+.bi-mini-barra { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0; }
+.bi-mini-barra span { font-size:12px; font-weight:600; color:var(--ink2); }
+.bi-mini-barra small, .bi-dupla small { font-size:12px; color:var(--ink2); }
+.bi-mini-trilho { width:100%; max-width:34px; height:70px; background:var(--cinza2); border-radius:6px; display:flex; align-items:flex-end; overflow:hidden; }
+.bi-mini-trilho i { display:block; width:100%; background:var(--p); border-radius:6px 6px 0 0; }
+.bi-duplas { display:flex; gap:18px; overflow-x:auto; padding:6px 0; }
+.bi-dupla { display:flex; flex-direction:column; align-items:center; gap:4px; flex:0 0 auto; }
+.bi-dupla-barras { display:flex; align-items:flex-end; gap:5px; height:96px; }
+.bi-dupla-coluna { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; height:100%; width:22px; font-size:12px; font-weight:600; color:var(--ink2); }
+.bi-dupla-coluna i { display:block; width:100%; border-radius:4px 4px 0 0; }
+.bi-dupla-coluna i.entrada, .bi-legenda i.entrada { background:var(--p); }
+.bi-dupla-coluna i.saida, .bi-legenda i.saida { background:var(--warn); }
+.bi-dupla-coluna i.outro, .bi-legenda i.outro { background:var(--line); }
+
+/* Clima e efetivo */
+.bi-coluna { fill:var(--accent); }
+.bi-coluna.on { fill:var(--p); }
+.bi-faixa-chuva { fill:var(--accent); opacity:.16; }
+.bi-clima.sol { fill:var(--warn); }
+.bi-clima.nublado { fill:var(--apagado); opacity:.55; }
+.bi-clima.chuva { fill:var(--p); opacity:.8; }
+.bi-clima.gota { fill:none; stroke:var(--p); stroke-width:1.5; stroke-linecap:round; }
+.bi-legenda i.faixa-chuva { background:var(--accent); opacity:.3; }
+.bi-sr { position:absolute; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.bi-legenda { list-style:none; margin:0; padding:4px 14px 14px; display:flex; flex-wrap:wrap; gap:6px 16px; font-size:13px; color:var(--ink2); }
+.bi-legenda li { display:inline-flex; align-items:center; }
+.bi-legenda i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; flex:none; }
+.bi-rosca { position:relative; width:160px; height:160px; border-radius:50%; margin:6px auto 4px; }
+.bi-rosca-furo { position:absolute; inset:24px; border-radius:50%; background:var(--card); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+.bi-rosca-furo b { font-family:var(--cond); font-size:34px; line-height:1; }
+.bi-rosca-furo span { font-size:12px; color:var(--ink2); }
+
+/* Relatórios: qualidade (mapa, faixas) */
+@media (min-width:900px) { .bi-grade.bi-iguais { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.bi-acoes { display:flex; justify-content:flex-end; }
+.bi-pareto-trilho i.faixa.ok { background:var(--ok); }
+.bi-pareto-trilho i.faixa.atencao { background:var(--warn); }
+.bi-pareto-trilho i.faixa.ruim { background:var(--danger); }
+.bi-pareto-trilho i.desperdicio { background:var(--cor-desp, var(--p)); }
+.bi-mapa-bloco { padding:0 14px 12px; }
+.bi-mapa { display:flex; flex-wrap:wrap; gap:6px; padding:2px 0 8px; }
+.bi-bloco { min-width:96px; border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; justify-content:space-between; gap:6px; background:var(--p); color:var(--card); }
+.bi-bloco.topo { background:var(--danger); }
+.bi-bloco span { font-size:13px; line-height:1.25; }
+.bi-bloco b { font-family:var(--cond); font-size:30px; font-weight:600; line-height:1; }
+
+/* Relatórios: o que só existe no papel */
+.bi-impressao-cabeca, .bi-impressao-rodape { display:none; }
+@media print {
+  .bi-impressao-cabeca { display:grid; gap:2px; text-align:center; border-bottom:2px solid var(--p); padding-bottom:8px; margin-bottom:6px; }
+  .bi-impressao-marca { font-family:var(--cond); font-weight:700; font-size:20px; letter-spacing:.2em; color:var(--p); }
+  .bi-impressao-cabeca h1 { font-family:var(--cond); font-size:18px; margin:0; }
+  .bi-impressao-obra { font-weight:600; }
+  .bi-impressao-filtros { font-size:11px; color:var(--ink2); }
+  .bi-impressao-rodape { display:block; text-align:center; font-size:11px; color:var(--ink2); border-top:1px solid var(--line); padding-top:6px; margin-top:8px; }
+  .bi { gap:10px; }
+  /* Cada painel numa peça só, sem cortar no meio; o título nunca fica sozinho no fim da página. */
+  .bi-painel { break-inside:avoid; page-break-inside:avoid; }
+  .bi-painel > h2 { break-after:avoid; page-break-after:avoid; }
+  .bi-painel .card, .bi-mini, .kpi, .bi-bloco, .bi-atraso li { break-inside:avoid; page-break-inside:avoid; }
+  /* O gráfico mede a largura da tela: no papel ele encolhe para caber, sem cortar. */
+  .bi-grafico svg { width:100% !important; height:auto !important; }
+  .bi-grafico { cursor:auto; }
+  .bi-dica, .bi-sr { display:none !important; }
+  .bi-barras, .bi-duplas, .bi-tabela-rolagem { overflow:visible; }
+  .bi-tabela { min-width:0; }
+  .bi-barra.on { background:none; }
+}

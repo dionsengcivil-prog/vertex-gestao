@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { hoje, moverObservacaoGemba, salvarObservacaoGemba } from '../lib/dados.js'
 import { useObra } from '../lib/ObraContext.jsx'
 import {
-  FILTROS_DE_PRAZO_GEMBA, STATUS_DA_OBSERVACAO, TIPOS_DE_DESPERDICIO, filtrarObservacoes, observacaoVencida, rankingDeDesperdicios,
+  FILTROS_DE_PRAZO_GEMBA, STATUS_DA_OBSERVACAO, TIPOS_DE_DESPERDICIO, classeDoDesperdicio, filtrarObservacoes, observacaoVencida, rankingDeDesperdicios,
   statusVizinho,
 } from '../lib/qualidade.js'
 import { pode } from '../lib/perfis.js'
@@ -10,11 +10,8 @@ import { dataBR } from '../lib/datas.js'
 import { Cartao, Icon, Vazio, useAviso } from '../components/index.jsx'
 import { CampoDeFoto } from './qualidadePendenciaDetalhe.jsx'
 
-// A cor de cada tipo de desperdício vem de uma classe (gb-t-espera, gb-t-retrabalho...).
-const classeDoTipo = (tipo) => 'gb-t-' + tipo.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, '-')
-
 function Etiqueta({ tipo }) {
-  return <span className={`gb-tag on ${classeDoTipo(tipo)}`}>{tipo}</span>
+  return <span className={`gb-tag on ${classeDoDesperdicio(tipo)}`}>{tipo}</span>
 }
 
 const OBRIGATORIOS = ['local', 'descricao', 'causa_raiz', 'acao', 'responsavel_id']
@@ -83,7 +80,7 @@ function FormularioDaObservacao({ pessoas, aoFechar }) {
           <div className="gb-tipos">
             {TIPOS_DE_DESPERDICIO.map((tipo) => (
               <button key={tipo} type="button" aria-pressed={v.desperdicios.includes(tipo)}
-                className={`gb-tag ${classeDoTipo(tipo)} ${v.desperdicios.includes(tipo) ? 'on' : ''}`} onClick={() => alternarTipo(tipo)}>
+                className={`gb-tag ${classeDoDesperdicio(tipo)} ${v.desperdicios.includes(tipo) ? 'on' : ''}`} onClick={() => alternarTipo(tipo)}>
                 {tipo}
               </button>
             ))}
@@ -188,8 +185,8 @@ export function QualidadeGemba({ observacoes, role, recarregar, filtros, setFilt
           {ranking.map((r) => (
             <button key={r.tipo} className={`gb-linha ${filtros.desperdicio === r.tipo ? 'on' : ''}`}
               onClick={() => mudarFiltro('desperdicio', filtros.desperdicio === r.tipo ? '' : r.tipo)}>
-              <span className={`gb-tag on ${classeDoTipo(r.tipo)}`}>{r.tipo}</span>
-              <span className="gb-barra"><i className={classeDoTipo(r.tipo)} style={{ width: `${(100 * r.quantidade) / maior}%` }} /></span>
+              <span className={`gb-tag on ${classeDoDesperdicio(r.tipo)}`}>{r.tipo}</span>
+              <span className="gb-barra"><i className={classeDoDesperdicio(r.tipo)} style={{ width: `${(100 * r.quantidade) / maior}%` }} /></span>
               <b>{r.quantidade}</b>
             </button>
           ))}
